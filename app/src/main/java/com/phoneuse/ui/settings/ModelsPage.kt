@@ -117,6 +117,18 @@ internal fun ModelsPage(
                 SwitchRow(PuIcons.Globe, tr("Web search", "웹 검색"), tr("Looks things up on the web when needed and shows sources", "필요하면 웹에서 찾아보고 출처를 보여줘요"), webSearch, first = true, anchor = "model.web") { v -> scope.launch { settings.setWebSearch(v) } }
             }
         }
+        val fastDecision2 by settings.fastRoutingDecision2.collectAsState(false)
+        Section(tr("Fast routing", "빠른 라우팅"))
+        Group {
+            SwitchRow(
+                PuIcons.Bolt,
+                tr("Use gemini-decision-2 fast routing", "gemini-decision-2 빠른 라우팅"),
+                tr("Routes simple classification, reminders, and quick actions through gemini-decision-2 for lower latency.", "간단한 분류·리마인더·빠른 작업을 gemini-decision-2로 라우팅해 지연 시간을 줄여요."),
+                fastDecision2,
+                first = true,
+                anchor = "model.decision2",
+            ) { v -> scope.launch { settings.setFastRoutingDecision2(v) } }
+        }
         // The same switch as the model menu's "Fast" pill: OpenAI's priority tier, the only fast mode there is.
         if (ModelProviders.supportsFast(account.mode)) {
             val fast by settings.fastMode.collectAsState(false)

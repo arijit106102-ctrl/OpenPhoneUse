@@ -124,6 +124,12 @@ object AppGraph {
                 com.phoneuse.ui.theme.AppearanceRuntime.liquidGlassDock = it
             }
         }
+        // Proactive notification confirmation gate.
+        scope.launch {
+            settings.proactiveNotifications.catch { emit(false) }.collect {
+                com.phoneuse.phone.ProactiveNotificationHub.enabled = it
+            }
+        }
         // Assistant voice persona (Male / Female / Sky): applied to Android TTS pitch/voice and Gemini Live setup.
         scope.launch {
             settings.voiceGender.catch { emit(VoiceGender.FEMALE) }.collect {

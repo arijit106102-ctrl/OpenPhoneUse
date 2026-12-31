@@ -69,6 +69,7 @@ class PhoneUseNotificationListener : NotificationListenerService() {
     override fun onNotificationPosted(sbn: StatusBarNotification?) {
         val n = sbn?.let { stored(it) } ?: return
         com.phoneuse.routine.RoutineEngine.onNotification(n.packageName, n.title, n.text, n.postedAt)
+        ProactiveNotificationHub.post(n)
         scope.launch {
             try {
                 NotificationStore.get(applicationContext).add(n)

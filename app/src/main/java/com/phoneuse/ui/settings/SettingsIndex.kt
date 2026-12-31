@@ -85,9 +85,12 @@ object SettingsIndex {
         SettingEntry("control.speed", SettingsDest.PHONE_CONTROL, "Execution speed", "조작 속도", listOf("slow", "medium", "fast", "low-end", "천천히", "보통", "빠르게", "저사양")),
         SettingEntry("control.floatingBubble", SettingsDest.PHONE_CONTROL, "Floating Buddy bubble", "플로팅 버디 버블", listOf("bubble", "overlay", "floating", "버블", "오버레이")),
         SettingEntry("control.assist", SettingsDest.PHONE_CONTROL, "Press and hold side button", "측면 버튼 길게 누르기", listOf("side key", "assistant", "어시스턴트")),
+        SettingEntry("control.elderAutoFix", SettingsDest.PHONE_CONTROL, "Elder-Friendly Auto-Fix Mode", "어르신 친화 자동 해결 모드", listOf("elder", "auto fix", "navigation", "3-button", "volume", "brightness", "wifi", "font", "bengali", "hindi")),
         // Notifications
         SettingEntry("notify.quiet", SettingsDest.NOTIFICATIONS, "Quiet hours", "방해하지 않는 시간", listOf("do not disturb", "방해 금지", "night", "밤")),
         SettingEntry("notify.system", SettingsDest.NOTIFICATIONS, "Notification settings", "알림 설정", listOf("sound", "소리", "vibration", "진동")),
+        SettingEntry("notify.proactive", SettingsDest.NOTIFICATIONS, "Proactive notification alerts", "능동형 중요 알림 안내", listOf("proactive", "listener", "notification", "confirm", "능동형")),
+        SettingEntry("model.decision2", SettingsDest.MODELS, "Use gemini-decision-2 fast routing", "gemini-decision-2 빠른 라우팅", listOf("gemini", "decision", "fast", "routing")),
         // Voice
         SettingEntry("voice.language", SettingsDest.VOICE, "Speak by voice", "음성으로 말하기", listOf("language", "언어", "dictation", "받아쓰기")),
         SettingEntry("voice.wait", SettingsDest.VOICE, "Dictation wait time", "받아쓰기 대기 시간", listOf("pause", "mic", "마이크")),

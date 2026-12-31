@@ -233,6 +233,9 @@ class SettingsStore internal constructor(
     val floatingBubble: Flow<Boolean> = store.data.map { it[FLOATING_BUBBLE] ?: false }
     val useSystemFont: Flow<Boolean> = store.data.map { it[USE_SYSTEM_FONT] ?: false }
     val liquidGlassDock: Flow<Boolean> = store.data.map { it[LIQUID_GLASS_DOCK] ?: true }
+    val fastRoutingDecision2: Flow<Boolean> = store.data.map { it[FAST_ROUTING_DECISION2] ?: false }
+    val proactiveNotifications: Flow<Boolean> = store.data.map { it[PROACTIVE_NOTIFICATIONS] ?: false }
+    val elderAutoFixMode: Flow<Boolean> = store.data.map { it[ELDER_AUTO_FIX] ?: false }
     val voiceLanguage: Flow<VoiceLanguage> = store.data.map { prefs -> enumOf(prefs[VOICE_LANG], DEFAULT_VOICE_LANGUAGE) }
     val voiceGender: Flow<VoiceGender> = store.data.map { prefs -> enumOf(prefs[VOICE_GENDER], VoiceGender.FEMALE) }
     val elevenLabsApiKey: Flow<String> = store.data.map { prefs ->
@@ -448,6 +451,18 @@ class SettingsStore internal constructor(
         store.edit { it[LIQUID_GLASS_DOCK] = v }
     }
 
+    suspend fun setFastRoutingDecision2(v: Boolean) {
+        store.edit { it[FAST_ROUTING_DECISION2] = v }
+    }
+
+    suspend fun setProactiveNotifications(v: Boolean) {
+        store.edit { it[PROACTIVE_NOTIFICATIONS] = v }
+    }
+
+    suspend fun setElderAutoFixMode(v: Boolean) {
+        store.edit { it[ELDER_AUTO_FIX] = v }
+    }
+
     suspend fun setVoiceLanguage(v: VoiceLanguage) {
         store.edit { it[VOICE_LANG] = v.name }
     }
@@ -584,6 +599,9 @@ class SettingsStore internal constructor(
         private val FLOATING_BUBBLE = booleanPreferencesKey("floating_bubble")
         private val USE_SYSTEM_FONT = booleanPreferencesKey("use_system_font")
         private val LIQUID_GLASS_DOCK = booleanPreferencesKey("liquid_glass_dock")
+        private val FAST_ROUTING_DECISION2 = booleanPreferencesKey("fast_routing_decision2")
+        private val PROACTIVE_NOTIFICATIONS = booleanPreferencesKey("proactive_notifications")
+        private val ELDER_AUTO_FIX = booleanPreferencesKey("elder_auto_fix_mode")
         private val VOICE_LANG = stringPreferencesKey("voice_language")
         private val VOICE_GENDER = stringPreferencesKey("voice_gender")
         const val KEY_ELEVENLABS = "elevenlabs_api_key"

@@ -119,6 +119,14 @@ internal fun PhoneControlPage(settings: SettingsStore, onBack: () -> Unit, modif
                 floatingBubble, anchor = "control.floatingBubble",
             ) { v -> scope.launch { settings.setFloatingBubble(v) } }
             NavRow(PuIcons.Phone, tr("Press and hold side button", "측면 버튼 길게 누르기"), label(ASSIST_LABELS, assistAction), onClick = { choice = Choice.ASSIST }, anchor = "control.assist")
+            val elderAutoFix by settings.elderAutoFixMode.collectAsState(false)
+            SwitchRow(
+                PuIcons.Spark,
+                tr("Elder-Friendly Auto-Fix Mode", "어르신 친화 자동 해결 모드"),
+                tr("Automatically fixes 3-button nav vs gestures, volume, brightness, font size, and Wi-Fi from simple Bengali, Hindi, or English requests.", "간단한 벵골어·힌디어·영어 요청으로 3버튼 네비게이션, 볼륨, 밝기, 글자 크기, Wi-Fi를 자동 해결해요."),
+                elderAutoFix,
+                anchor = "control.elderAutoFix",
+            ) { v -> scope.launch { settings.setElderAutoFixMode(v) } }
         }
     }
     when (choice) {
@@ -140,6 +148,7 @@ internal fun NotificationsPage(settings: SettingsStore, resumeTick: Int, onBack:
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
     val quiet by settings.quietHours.collectAsState(QuietHours())
+    val proactive by settings.proactiveNotifications.collectAsState(false)
     var quietDialog by remember { mutableStateOf(false) }
     val allowed = remember(resumeTick) { Permissions.status(context, PermissionKey.NOTIFICATIONS).granted }
     val reading = remember(resumeTick) { Permissions.status(context, PermissionKey.NOTIFICATION_ACCESS).granted }
@@ -150,6 +159,13 @@ internal fun NotificationsPage(settings: SettingsStore, resumeTick: Int, onBack:
             NavRow(PuIcons.Clock, tr("Quiet hours", "방해하지 않는 시간"), quietLabel(quiet), onClick = { quietDialog = true }, mono = quiet.on, anchor = "notify.quiet")
             NavRow(PuIcons.Lines, tr("Notification access", "알림 읽기"), if (reading) tr("Allowed", "허용됨") else tr("Off", "꺼짐"),
                 sub = tr("Summaries of the notifications you get", "받은 알림 요약"), onClick = { Permissions.open(context, PermissionKey.NOTIFICATION_ACCESS) })
+            SwitchRow(
+                PuIcons.Spark,
+                tr("Proactive notification alerts", "능동형 중요 알림 안내"),
+                tr("Reads important incoming notifications and always asks your confirmation before taking any action.", "중요한 알림을 감지하고 작업을 실행하기 전에 항상 먼저 확인을 요청해요."),
+                proactive,
+                anchor = "notify.proactive",
+            ) { v -> scope.launch { settings.setProactiveNotifications(v) } }
         }
     }
     if (quietDialog) ChoiceDialog(

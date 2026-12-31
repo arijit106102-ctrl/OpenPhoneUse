@@ -125,6 +125,7 @@ internal fun LiveDock(panel: LivePanel, atTop: Boolean, stop: () -> Unit, focus:
     val status by panel.status.collectAsState()
     val mic by panel.mic.collectAsState()
     val editing by panel.editing.collectAsState()
+    val cameraFacing by panel.cameraFacing.collectAsState()
     var draft by remember { mutableStateOf("") }
     fun edit(value: Boolean) {
         panel.editing.value = value
@@ -135,10 +136,26 @@ internal fun LiveDock(panel: LivePanel, atTop: Boolean, stop: () -> Unit, focus:
         Column(Modifier.padding(horizontal = 10.dp, vertical = 6.dp)) {
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Column(Modifier.weight(1f).padding(start = 4.dp)) {
-                    Text(if (mic) "● Live" else tr("● Live · muted", "● Live · 음소거"), color = pu.accentText,
-                        fontSize = 14.sp, fontWeight = FontWeight.Bold, maxLines = 1)
+                    Text(
+                        if (mic) "● Live · ${if (cameraFacing == LiveCameraFacing.FRONT) "Front" else "Back"}" else tr("● Live · muted", "● Live · 음소거"),
+                        color = pu.accentText,
+                        fontSize = 14.sp, fontWeight = FontWeight.Bold, maxLines = 1,
+                    )
                     Text(status, color = pu.text2, maxLines = 2, overflow = TextOverflow.Ellipsis, fontSize = 12.sp, lineHeight = 15.sp)
                 }
+                Text(
+                    text = if (cameraFacing == LiveCameraFacing.FRONT) "Front" else "Back",
+                    fontSize = 11.5.sp,
+                    fontWeight = FontWeight.SemiBold,
+                    color = pu.accentText,
+                    modifier = Modifier
+                        .clip(RoundedCornerShape(12.dp))
+                        .background(pu.accentSoft)
+                        .clickable(role = Role.Button) {
+                            panel.cameraFacing.value = if (cameraFacing == LiveCameraFacing.FRONT) LiveCameraFacing.BACK else LiveCameraFacing.FRONT
+                        }
+                        .padding(horizontal = 9.dp, vertical = 6.dp),
+                )
                 IconBtn(if (mic) PuIcons.Mic else PuIcons.MicOff, if (mic) tr("Mute", "마이크 끄기") else tr("Unmute", "마이크 켜기"),
                     { panel.mic.value = !mic }, tint = if (mic) pu.accentText else pu.textSub)
                 if (proposal == null) IconBtn(if (editing) PuIcons.Close else PuIcons.Lines,

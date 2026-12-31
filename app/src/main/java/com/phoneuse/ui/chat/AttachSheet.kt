@@ -127,7 +127,18 @@ internal fun rememberAttachActions(vm: ChatViewModel, paneState: ChatPaneState):
         val take = uris.take(draft.room)
         if (take.size < uris.size) toast(FULL)
         importing(draft) {
-            take.mapNotNull { store.importImage(it) }.also { if (it.size < take.size) toast(tr("Couldn't read the photo", "사진을 읽지 못했어요")) }
+            take.flatMap { uri ->
+                val img = store.importImage(uri)
+                if (img != null) {
+                    listOf(img)
+                } else {
+                    // Fallback for video selections from PickVisualMedia.ImageAndVideo.
+                    when (val r = store.importDocument(uri)) {
+                        is AttachmentStore.Result.Added -> r.attachments
+                        is AttachmentStore.Result.Refused -> emptyList<Attachment>().also { toast(r.message) }
+                    }
+                }
+            }.also { if (it.size < take.size) toast(tr("Couldn't read the selected media", "선택한 미디어 파일을 읽지 못했어요")) }
         }
     }
 
@@ -177,7 +188,7 @@ internal fun rememberAttachActions(vm: ChatViewModel, paneState: ChatPaneState):
             },
             album = {
                 ifRoom { draft ->
-                    val request = PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly)
+                    val request = PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageAndVideo)
                     if (draft.room >= 2) many(draft, request) else one(draft, request)
                 }
             },

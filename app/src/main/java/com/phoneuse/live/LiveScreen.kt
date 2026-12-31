@@ -20,9 +20,12 @@ internal data class Proposal(
     val label: String, val start: Pixel?, val end: Pixel? = null,
     val decision: CompletableDeferred<Boolean> = CompletableDeferred(),
 )
+enum class LiveCameraFacing { BACK, FRONT }
+
 internal class LivePanel(val control: Boolean) {
     val mic = MutableStateFlow(true)
     val editing = MutableStateFlow(false)
+    val cameraFacing = MutableStateFlow(LiveCameraFacing.BACK)
     val instructions = Channel<String>(1)
     val status = MutableStateFlow(tr("Connecting…", "연결 중…"))
     val proposal = MutableStateFlow<Proposal?>(null)
