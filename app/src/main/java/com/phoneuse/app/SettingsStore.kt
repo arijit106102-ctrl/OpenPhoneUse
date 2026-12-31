@@ -236,6 +236,23 @@ class SettingsStore internal constructor(
     val fastRoutingDecision2: Flow<Boolean> = store.data.map { it[FAST_ROUTING_DECISION2] ?: false }
     val proactiveNotifications: Flow<Boolean> = store.data.map { it[PROACTIVE_NOTIFICATIONS] ?: false }
     val elderAutoFixMode: Flow<Boolean> = store.data.map { it[ELDER_AUTO_FIX] ?: false }
+    val lostPhoneEnabled: Flow<Boolean> = store.data.map { it[LOST_PHONE_ENABLED] ?: false }
+    val lostPhoneSecretCode: Flow<String> = store.data.map { prefs ->
+        prefs[secretKey(KEY_LOST_PHONE_CODE)]?.let { openSecret(it) } ?: ""
+    }
+    val lostPhoneOwnerContact: Flow<String> = store.data.map { it[LOST_PHONE_OWNER] ?: "" }
+    val studioProvider: Flow<String> = store.data.map { it[STUDIO_PROVIDER] ?: "GEMINI_IMAGEN" }
+    val studioModel: Flow<String> = store.data.map { it[STUDIO_MODEL] ?: "" }
+    val studioOpenRouterKey: Flow<String> = store.data.map { prefs ->
+        prefs[secretKey(KEY_STUDIO_OPENROUTER)]?.let { openSecret(it) } ?: ""
+    }
+    val studioStabilityKey: Flow<String> = store.data.map { prefs ->
+        prefs[secretKey(KEY_STUDIO_STABILITY)]?.let { openSecret(it) } ?: ""
+    }
+    val studioVideoEndpoint: Flow<String> = store.data.map { it[STUDIO_VIDEO_ENDPOINT] ?: "" }
+    val studioVideoApiKey: Flow<String> = store.data.map { prefs ->
+        prefs[secretKey(KEY_STUDIO_VIDEO)]?.let { openSecret(it) } ?: ""
+    }
     val voiceLanguage: Flow<VoiceLanguage> = store.data.map { prefs -> enumOf(prefs[VOICE_LANG], DEFAULT_VOICE_LANGUAGE) }
     val voiceGender: Flow<VoiceGender> = store.data.map { prefs -> enumOf(prefs[VOICE_GENDER], VoiceGender.FEMALE) }
     val elevenLabsApiKey: Flow<String> = store.data.map { prefs ->
@@ -463,6 +480,42 @@ class SettingsStore internal constructor(
         store.edit { it[ELDER_AUTO_FIX] = v }
     }
 
+    suspend fun setLostPhoneEnabled(v: Boolean) {
+        store.edit { it[LOST_PHONE_ENABLED] = v }
+    }
+
+    suspend fun setLostPhoneSecretCode(v: String) {
+        writeSecret(KEY_LOST_PHONE_CODE, v.trim().ifEmpty { null })
+    }
+
+    suspend fun setLostPhoneOwnerContact(v: String) {
+        store.edit { it[LOST_PHONE_OWNER] = v.trim() }
+    }
+
+    suspend fun setStudioProvider(v: String) {
+        store.edit { it[STUDIO_PROVIDER] = v }
+    }
+
+    suspend fun setStudioModel(v: String) {
+        store.edit { it[STUDIO_MODEL] = v.trim() }
+    }
+
+    suspend fun setStudioOpenRouterKey(v: String) {
+        writeSecret(KEY_STUDIO_OPENROUTER, v.trim().ifEmpty { null })
+    }
+
+    suspend fun setStudioStabilityKey(v: String) {
+        writeSecret(KEY_STUDIO_STABILITY, v.trim().ifEmpty { null })
+    }
+
+    suspend fun setStudioVideoEndpoint(v: String) {
+        store.edit { it[STUDIO_VIDEO_ENDPOINT] = v.trim() }
+    }
+
+    suspend fun setStudioVideoApiKey(v: String) {
+        writeSecret(KEY_STUDIO_VIDEO, v.trim().ifEmpty { null })
+    }
+
     suspend fun setVoiceLanguage(v: VoiceLanguage) {
         store.edit { it[VOICE_LANG] = v.name }
     }
@@ -602,6 +655,16 @@ class SettingsStore internal constructor(
         private val FAST_ROUTING_DECISION2 = booleanPreferencesKey("fast_routing_decision2")
         private val PROACTIVE_NOTIFICATIONS = booleanPreferencesKey("proactive_notifications")
         private val ELDER_AUTO_FIX = booleanPreferencesKey("elder_auto_fix_mode")
+        const val FAST_DECISION_2_MODEL = "gemini-decision-2"
+        private val LOST_PHONE_ENABLED = booleanPreferencesKey("lost_phone_enabled")
+        private val LOST_PHONE_OWNER = stringPreferencesKey("lost_phone_owner_contact")
+        const val KEY_LOST_PHONE_CODE = "lost_phone_secret_code"
+        private val STUDIO_PROVIDER = stringPreferencesKey("studio_provider")
+        private val STUDIO_MODEL = stringPreferencesKey("studio_model")
+        private val STUDIO_VIDEO_ENDPOINT = stringPreferencesKey("studio_video_endpoint")
+        const val KEY_STUDIO_OPENROUTER = "studio_openrouter_key"
+        const val KEY_STUDIO_STABILITY = "studio_stability_key"
+        const val KEY_STUDIO_VIDEO = "studio_video_api_key"
         private val VOICE_LANG = stringPreferencesKey("voice_language")
         private val VOICE_GENDER = stringPreferencesKey("voice_gender")
         const val KEY_ELEVENLABS = "elevenlabs_api_key"

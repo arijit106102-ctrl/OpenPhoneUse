@@ -201,9 +201,43 @@ fun ChatScreen(
         }
     }
 
+    val elderAutoFix by com.phoneuse.app.AppGraph.settings.elderAutoFixMode.collectAsState(false)
+    val proactiveAlert by com.phoneuse.phone.ProactiveNotificationHub.pending.collectAsState()
+
     fun submit() {
         val t = input.text
         if (t.isBlank() && pending.isEmpty()) return
+        if (pending.isEmpty()) {
+            // 1. Smart Reminders ("remind me in 10 minutes to ...", Bengali / Hindi / English)
+            val reminder = com.phoneuse.routine.SmartReminder.parse(t)
+            if (reminder != null && com.phoneuse.routine.SmartReminder.schedule(context, reminder)) {
+                onInput(TextFieldValue(""))
+                attachOpen = false
+                Toast.makeText(
+                    context,
+                    tr("Reminder scheduled: ${reminder.message}", "리마인더를 예약했어요: ${reminder.message}"),
+                    Toast.LENGTH_SHORT,
+                ).show()
+                return
+            }
+            // 2. Elder-Friendly Auto-Fix Mode (Bengali / Hindi / English common phone fixes)
+            if (elderAutoFix) {
+                val fix = com.phoneuse.agent.ElderAutoFix.match(t)
+                if (fix != null) {
+                    val ok = com.phoneuse.agent.ElderAutoFix.execute(
+                        context = context,
+                        action = fix.action,
+                        onFontSize = { size -> scope.launch { com.phoneuse.app.AppGraph.settings.setFontSize(size) } },
+                    )
+                    if (ok) {
+                        onInput(TextFieldValue(""))
+                        attachOpen = false
+                        Toast.makeText(context, fix.reply, Toast.LENGTH_LONG).show()
+                        return
+                    }
+                }
+            }
+        }
         when {
             vm.send(t) -> {
                 onInput(TextFieldValue(""))
@@ -328,6 +362,23 @@ fun ChatScreen(
                     var shown by remember { mutableStateOf<ChatCard?>(null) }
                     (card?.takeIf { it !is ChatCard.Confirm })?.let { shown = it }
                     shown?.let { ChatCardView(it, onAnswer = { id, text -> vm.answer(id, text) }) }
+                }
+                proactiveAlert?.let { alert ->
+                    ProactiveAlertBanner(
+                        alert = alert,
+                        onConfirm = {
+                            com.phoneuse.phone.ProactiveNotificationHub.dismiss()
+                            onInput(
+                                TextFieldValue(
+                                    tr(
+                                        "Important notification from ${alert.appLabel}: \"${alert.title} — ${alert.text}\". ${alert.suggestedAction}",
+                                        "${alert.appLabel} 중요 알림: \"${alert.title} — ${alert.text}\". 어떻게 처리할까요?",
+                                    ),
+                                ),
+                            )
+                        },
+                        onDismiss = { com.phoneuse.phone.ProactiveNotificationHub.dismiss() },
+                    )
                 }
                 if (pending.isNotEmpty() || attach.busy()) {
                     PendingAttachments(
@@ -554,3 +605,59 @@ private suspend fun revealStart(state: LazyListState, index: Int) {
     if (viewport <= 0 || item.size <= viewport) return
     state.scrollToItem(index, item.size - viewport)
 }
+
+@Composable
+private fun ProactiveAlertBanner(
+    alert: com.phoneuse.phone.ProactiveAlert,
+    onConfirm: () -> Unit,
+    onDismiss: () -> Unit,
+) {
+    val c = pu
+    Column(
+        Modifier
+            .fillMaxWidth()
+            .clip(RoundedCornerShape(16.dp))
+            .background(c.surface)
+            .padding(horizontal = 14.dp, vertical = 10.dp),
+        verticalArrangement = Arrangement.spacedBy(6.dp),
+    ) {
+        Text(
+            tr("Important alert · ${alert.appLabel}", "중요 알림 · ${alert.appLabel}"),
+            fontSize = 11.5.sp,
+            fontWeight = FontWeight.SemiBold,
+            color = c.accentText,
+        )
+        if (alert.title.isNotBlank() || alert.text.isNotBlank()) {
+            Text(
+                listOf(alert.title, alert.text).filter { it.isNotBlank() }.joinToString(" — "),
+                fontSize = 13.sp,
+                lineHeight = 18.sp,
+                color = c.text,
+                maxLines = 2,
+                overflow = TextOverflow.Ellipsis,
+            )
+        }
+        Text(alert.suggestedAction, fontSize = 12.sp, color = c.textSub)
+        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            Box(
+                Modifier
+                    .clip(RoundedCornerShape(10.dp))
+                    .background(c.accentSoft)
+                    .clickable(role = Role.Button, onClick = onConfirm)
+                    .padding(horizontal = 12.dp, vertical = 6.dp),
+            ) {
+                Text(tr("Ask permission & draft", "확인 후 처리"), fontSize = 12.sp, fontWeight = FontWeight.SemiBold, color = c.accentText)
+            }
+            Box(
+                Modifier
+                    .clip(RoundedCornerShape(10.dp))
+                    .background(c.sunken)
+                    .clickable(role = Role.Button, onClick = onDismiss)
+                    .padding(horizontal = 12.dp, vertical = 6.dp),
+            ) {
+                Text(tr("Dismiss", "닫기"), fontSize = 12.sp, color = c.textSub)
+            }
+        }
+    }
+}
+

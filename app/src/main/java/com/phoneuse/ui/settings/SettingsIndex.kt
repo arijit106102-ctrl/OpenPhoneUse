@@ -4,8 +4,8 @@ import com.phoneuse.i18n.tr
 
 /** Where a setting lives: one of the settings pages, or a board of its own outside them. */
 enum class SettingsDest(val external: Boolean = false) {
-    MAIN, MODELS, PROVIDER, OFFLINE_MODELS, SKILLS_MCP, PERMISSIONS, PRIVACY, EXPORT, PHONE_CONTROL, PERSONAL, NOTIFICATIONS, VOICE, DISPLAY, ADVANCED, ABOUT, LICENSES,
-    MEMORY_BOARD(true), CONNECTORS_BOARD(true), USAGE_BOARD(true), SKYDIVE_SHEET(true),
+    MAIN, MODELS, PROVIDER, OFFLINE_MODELS, SKILLS_MCP, PERMISSIONS, PRIVACY, EXPORT, PHONE_CONTROL, LOST_PHONE, PERSONAL, NOTIFICATIONS, VOICE, DISPLAY, ADVANCED, ABOUT, LICENSES,
+    MEMORY_BOARD(true), CONNECTORS_BOARD(true), USAGE_BOARD(true), SKYDIVE_SHEET(true), BROWSER_BOARD(true), STUDIO_BOARD(true),
 }
 
 /** A page's name, as a search result shows where a setting is. */
@@ -18,6 +18,7 @@ fun SettingsDest.title(): String = when (this) {
     SettingsDest.PRIVACY -> tr("Privacy and data", "개인정보와 데이터")
     SettingsDest.EXPORT -> tr("Export chats", "대화 내보내기")
     SettingsDest.PHONE_CONTROL -> tr("Phone control", "폰 조작")
+    SettingsDest.LOST_PHONE -> tr("Lost-Phone Guard", "분실 방지 보호")
     SettingsDest.PERSONAL -> tr("Personalization", "맞춤 설정")
     SettingsDest.NOTIFICATIONS -> tr("Notifications", "알림")
     SettingsDest.VOICE -> tr("Voice", "음성")
@@ -29,6 +30,8 @@ fun SettingsDest.title(): String = when (this) {
     SettingsDest.CONNECTORS_BOARD -> tr("Connectors", "커넥터")
     SettingsDest.USAGE_BOARD -> tr("Usage", "사용량")
     SettingsDest.SKYDIVE_SHEET -> "Skydive"
+    SettingsDest.BROWSER_BOARD -> tr("AI Browser", "AI 브라우저")
+    SettingsDest.STUDIO_BOARD -> tr("Media Studio", "미디어 스튜디오")
 }
 
 /**
@@ -86,6 +89,9 @@ object SettingsIndex {
         SettingEntry("control.floatingBubble", SettingsDest.PHONE_CONTROL, "Floating Buddy bubble", "플로팅 버디 버블", listOf("bubble", "overlay", "floating", "버블", "오버레이")),
         SettingEntry("control.assist", SettingsDest.PHONE_CONTROL, "Press and hold side button", "측면 버튼 길게 누르기", listOf("side key", "assistant", "어시스턴트")),
         SettingEntry("control.elderAutoFix", SettingsDest.PHONE_CONTROL, "Elder-Friendly Auto-Fix Mode", "어르신 친화 자동 해결 모드", listOf("elder", "auto fix", "navigation", "3-button", "volume", "brightness", "wifi", "font", "bengali", "hindi")),
+        SettingEntry("lostphone.enabled", SettingsDest.LOST_PHONE, "Lost-Phone Guard", "분실 방지 보호", listOf("lost", "stolen", "sms", "lock", "alarm", "gps", "device admin", "분실")),
+        SettingEntry("tools.browser", SettingsDest.BROWSER_BOARD, "AI Browser", "AI 브라우저", listOf("browser", "webview", "dom", "web", "브라우저")),
+        SettingEntry("tools.studio", SettingsDest.STUDIO_BOARD, "Media Studio", "미디어 스튜디오", listOf("image", "video", "imagen", "openrouter", "stability", "byok", "스튜디오")),
         // Notifications
         SettingEntry("notify.quiet", SettingsDest.NOTIFICATIONS, "Quiet hours", "방해하지 않는 시간", listOf("do not disturb", "방해 금지", "night", "밤")),
         SettingEntry("notify.system", SettingsDest.NOTIFICATIONS, "Notification settings", "알림 설정", listOf("sound", "소리", "vibration", "진동")),

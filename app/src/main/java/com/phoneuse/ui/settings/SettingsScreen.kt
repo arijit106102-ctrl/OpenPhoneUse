@@ -164,6 +164,10 @@ fun SettingsScreen(
     countExpired: suspend (Int) -> Int = { 0 },
     /** True while a page other than the main list is open (the tab bar hides then); false again on leaving. */
     onSubPage: (Boolean) -> Unit = {},
+    /** In-app AI Agentic WebView Browser. */
+    onOpenBrowser: () -> Unit = {},
+    /** BYOK Image & Video Generation Studio. */
+    onOpenStudio: () -> Unit = {},
 ) {
     var page by rememberSaveable { mutableStateOf(SettingsDest.MAIN) }
     val subPage = page != SettingsDest.MAIN
@@ -177,6 +181,8 @@ fun SettingsScreen(
             SettingsDest.CONNECTORS_BOARD -> onOpenConnectors()
             SettingsDest.USAGE_BOARD -> onOpenUsage()
             SettingsDest.SKYDIVE_SHEET -> onOpenSkydive()
+            SettingsDest.BROWSER_BOARD -> onOpenBrowser()
+            SettingsDest.STUDIO_BOARD -> onOpenStudio()
             else -> {
                 target = anchor
                 page = dest
@@ -208,6 +214,7 @@ fun SettingsScreen(
             )
             SettingsDest.EXPORT -> ExportPage(back, modifier)
             SettingsDest.PHONE_CONTROL -> PhoneControlPage(settings, back, modifier)
+            SettingsDest.LOST_PHONE -> LostPhonePage(settings, resumeTick, back, modifier)
             SettingsDest.PERSONAL -> PersonalPage(settings, memory, back, modifier)
             SettingsDest.NOTIFICATIONS -> NotificationsPage(settings, resumeTick, back, modifier)
             SettingsDest.VOICE -> VoicePage(settings, back, modifier)
@@ -277,6 +284,8 @@ private fun MainPage(
                     sub = tr("Create reusable prompt skills & manage MCP servers", "커스텀 스킬과 MCP 서버 관리"),
                     onClick = { go(SettingsDest.SKILLS_MCP, null) }, anchor = "skills.mcp")
                 NavRow(null, "Skydive", null, sub = tr("Floats over other apps, by voice or typing", "다른 앱 위에 띄워 말이나 글로 쓰기"), onClick = { go(SettingsDest.SKYDIVE_SHEET, null) })
+                NavRow(PuIcons.Globe, tr("AI Browser", "AI 브라우저"), null, sub = tr("In-app WebView with agent DOM tools", "DOM 검사/클릭/입력 도구를 갖춘 앱 내 브라우저"), onClick = { go(SettingsDest.BROWSER_BOARD, null) }, anchor = "tools.browser")
+                NavRow(PuIcons.Spark, tr("Media Studio", "미디어 스튜디오"), tr("BYOK", "BYOK"), sub = tr("Gemini Imagen, OpenRouter, Stability & Video API", "이미지·비디오 생성 및 갤러리 저장"), onClick = { go(SettingsDest.STUDIO_BOARD, null) }, anchor = "tools.studio")
             }
 
             Section(tr("Safety and data", "보안과 데이터"))
@@ -284,6 +293,7 @@ private fun MainPage(
                 NavRow(PuIcons.Hand, tr("Permissions", "권한"), if (accessibilityOff) tr("Accessibility needed", "접근성 필요") else null,
                     onClick = { go(SettingsDest.PERMISSIONS, null) }, first = true, dot = if (accessibilityOff) c.accentText else null, sub = tr("Phone access, accounts and keys", "폰 접근, 계정과 키"))
                 NavRow(PuIcons.Shield, tr("Phone control", "폰 조작"), null, sub = tr("What it asks before doing", "실행 전에 묻는 것"), onClick = { go(SettingsDest.PHONE_CONTROL, null) })
+                NavRow(PuIcons.Lock, tr("Lost-Phone Guard", "분실 방지 보호"), null, sub = tr("Secret SMS lock, alarm, GPS & battery reply", "비밀 SMS 잠금·알람·GPS·배터리 답장"), onClick = { go(SettingsDest.LOST_PHONE, null) }, anchor = "lostphone.enabled")
                 NavRow(PuIcons.Lock, tr("Privacy and data", "개인정보와 데이터"), null, sub = tr("History, export, delete", "기록 보관, 내보내기, 삭제"), onClick = { go(SettingsDest.PRIVACY, null) })
             }
 

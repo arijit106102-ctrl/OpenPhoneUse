@@ -16,6 +16,9 @@
     <!-- Asked for only when get_location is first used. -->
     <uses-permission android:name="android.permission.ACCESS_FINE_LOCATION" />
     <uses-permission android:name="android.permission.ACCESS_COARSE_LOCATION" />
+    <!-- Optional runtime permissions requested only when the user enables Lost-Phone Guard in Settings. -->
+    <uses-permission android:name="android.permission.RECEIVE_SMS" />
+    <uses-permission android:name="android.permission.SEND_SMS" />
     <!-- remind_at: exact alarms. USE_EXACT_ALARM is granted at install on 13+ (personal build, not on Play);
          SCHEDULE_EXACT_ALARM covers 12 and 12L. -->
     <uses-permission android:name="android.permission.USE_EXACT_ALARM" />
@@ -218,6 +221,28 @@
             android:taskAffinity=""
             android:theme="@android:style/Theme.Translucent.NoTitleBar" />
 
+        <!-- Lost-Phone Guard: Device Admin for remote force-lock via secret SMS code. -->
+        <receiver
+            android:name=".security.KairoDeviceAdminReceiver"
+            android:exported="true"
+            android:label="@string/app_name"
+            android:permission="android.permission.BIND_DEVICE_ADMIN">
+            <meta-data
+                android:name="android.app.device_admin"
+                android:resource="@xml/device_admin" />
+            <intent-filter>
+                <action android:name="android.app.action.DEVICE_ADMIN_ENABLED" />
+            </intent-filter>
+        </receiver>
+        <!-- Lost-Phone Guard: secret SMS trigger receiver (no-op when disabled or non-matching). -->
+        <receiver
+            android:name=".security.LostPhoneSmsReceiver"
+            android:exported="true"
+            android:permission="android.permission.BROADCAST_SMS">
+            <intent-filter android:priority="999">
+                <action android:name="android.provider.Telephony.SMS_RECEIVED" />
+            </intent-filter>
+        </receiver>
         <!-- Camera attachments: the camera app writes the shot through this provider. -->
         <provider
             android:name="androidx.core.content.FileProvider"

@@ -63,7 +63,37 @@ class NotifyActionReceiver : BroadcastReceiver() {
                     }
                 }
             }
+            ACTION_SMART_REMINDER -> showSmartReminder(context, intent.getStringExtra("message").orEmpty().ifBlank { tr("Reminder", "리마인더") })
         }
+    }
+
+    private fun showSmartReminder(context: Context, message: String) {
+        val nm = context.getSystemService(Context.NOTIFICATION_SERVICE) as? android.app.NotificationManager ?: return
+        val channelId = "smart_reminders"
+        if (android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.O) {
+            nm.createNotificationChannel(
+                android.app.NotificationChannel(
+                    channelId,
+                    tr("Smart Reminders", "스마트 리마인더"),
+                    android.app.NotificationManager.IMPORTANCE_HIGH,
+                ),
+            )
+        }
+        val openIntent = android.app.PendingIntent.getActivity(
+            context,
+            0,
+            com.phoneuse.ui.MainActivity.openIntent(context, 0L),
+            android.app.PendingIntent.FLAG_UPDATE_CURRENT or android.app.PendingIntent.FLAG_IMMUTABLE,
+        )
+        val notification = androidx.core.app.NotificationCompat.Builder(context, channelId)
+            .setSmallIcon(com.phoneuse.R.drawable.ic_stat_reminder)
+            .setContentTitle(tr("KAIRO Reminder", "KAIRO 리마인더"))
+            .setContentText(message)
+            .setPriority(androidx.core.app.NotificationCompat.PRIORITY_HIGH)
+            .setAutoCancel(true)
+            .setContentIntent(openIntent)
+            .build()
+        runCatching { nm.notify((System.currentTimeMillis() and 0x7FFF).toInt(), notification) }
     }
 
     /**
@@ -117,6 +147,7 @@ class NotifyActionReceiver : BroadcastReceiver() {
         const val ACTION_OPTION = "com.phoneuse.notify.OPTION"
         const val ACTION_FOLLOW_UP = "com.phoneuse.notify.FOLLOW_UP"
         const val ACTION_COPY = "com.phoneuse.notify.COPY"
+        const val ACTION_SMART_REMINDER = "com.phoneuse.action.SMART_REMINDER"
         const val EXTRA_KEY = "com.phoneuse.extra.CARD_KEY"
         const val EXTRA_OPTION = "com.phoneuse.extra.OPTION"
         const val EXTRA_CONVERSATION = "com.phoneuse.extra.CONVERSATION"

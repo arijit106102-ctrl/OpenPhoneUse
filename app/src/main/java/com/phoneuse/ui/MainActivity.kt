@@ -124,7 +124,7 @@ import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 
-private enum class Screen { CHAT, SETTINGS, USAGE, MEMORY, CONNECTORS, ROUTINES }
+private enum class Screen { CHAT, SETTINGS, USAGE, MEMORY, CONNECTORS, ROUTINES, BROWSER, MEDIA_STUDIO }
 
 class MainActivity : ComponentActivity() {
     /** Bumped on every resume so screens re-read state changed in system settings. */
@@ -490,6 +490,8 @@ private fun AppRoot(
     BackHandler(enabled = screen == Screen.MEMORY) { screen = if (memoryFrom == Screen.MEMORY) Screen.CHAT else memoryFrom }
     BackHandler(enabled = screen == Screen.CONNECTORS) { screen = Screen.SETTINGS }
     BackHandler(enabled = screen == Screen.ROUTINES) { screen = Screen.CHAT }
+    BackHandler(enabled = screen == Screen.BROWSER) { screen = Screen.SETTINGS }
+    BackHandler(enabled = screen == Screen.MEDIA_STUDIO) { screen = Screen.SETTINGS }
     val routineList by remember { com.phoneuse.routine.RoutineSystem.get(context).store.routines }.collectAsState()
 
     // Read inside the movable chat pane, which keeps the first lambda it was given.
@@ -633,6 +635,8 @@ private fun AppRoot(
             onExport = { com.phoneuse.chat.ChatExport.saveToDownloads(context, AppGraph.chats) },
             countExpired = { days -> AppGraph.expiredConversations(days) },
             onSubPage = { settingsSubPage = it },
+            onOpenBrowser = { screen = Screen.BROWSER },
+            onOpenStudio = { screen = Screen.MEDIA_STUDIO },
         )
 
         @Composable
@@ -665,6 +669,20 @@ private fun AppRoot(
                     ConnectorsScreen(
                         connectors = AppGraph.connectors,
                         resumeTick = resumeTick,
+                        onBack = { screen = Screen.SETTINGS },
+                        modifier = Modifier.widthIn(max = 640.dp),
+                    )
+                }
+                Screen.BROWSER -> Box(Modifier.fillMaxSize().windowInsetsPadding(topInsets), contentAlignment = Alignment.TopCenter) {
+                    com.phoneuse.ui.browser.AgenticBrowserScreen(
+                        onBack = { screen = Screen.SETTINGS },
+                        modifier = Modifier.fillMaxSize(),
+                    )
+                }
+                Screen.MEDIA_STUDIO -> Box(Modifier.fillMaxSize().windowInsetsPadding(topInsets), contentAlignment = Alignment.TopCenter) {
+                    com.phoneuse.ui.studio.MediaStudioScreen(
+                        settings = settings,
+                        http = AppGraph.http,
                         onBack = { screen = Screen.SETTINGS },
                         modifier = Modifier.widthIn(max = 640.dp),
                     )
