@@ -113,7 +113,18 @@ object AppGraph {
                 com.phoneuse.ui.theme.AccentRuntime.current = it
             }
         }
-        // Assistant voice persona (Male / Female): applied to Android TTS pitch/voice and Gemini Live setup.
+        // System font & Liquid Glass dock appearance preferences.
+        scope.launch {
+            settings.useSystemFont.catch { emit(false) }.collect {
+                com.phoneuse.ui.theme.AppearanceRuntime.useSystemFont = it
+            }
+        }
+        scope.launch {
+            settings.liquidGlassDock.catch { emit(true) }.collect {
+                com.phoneuse.ui.theme.AppearanceRuntime.liquidGlassDock = it
+            }
+        }
+        // Assistant voice persona (Male / Female / Sky): applied to Android TTS pitch/voice and Gemini Live setup.
         scope.launch {
             settings.voiceGender.catch { emit(VoiceGender.FEMALE) }.collect {
                 ReadAloud.currentGender = it

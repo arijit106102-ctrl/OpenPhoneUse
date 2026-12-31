@@ -115,12 +115,24 @@ internal class OverlaySession(private val onStop: () -> Unit, private val onStee
     }
 
     /**
-     * Releases touches right away, leaves the last line up for [lingerMs], then hides the overlay.
-     * Returns the last line shown, or null when the overlay was never engaged. Never throws.
+     * When [keepLockedSummary] is provided (autonomous task completed normally), keeps the full-screen
+     * touch-lock overlay active until the user explicitly taps the red "×" close button.
+     * Otherwise releases touches right away, lingers for [lingerMs], and hides the overlay.
      */
-    suspend fun release(lingerMs: Long, runJob: Job): String? {
+    suspend fun release(lingerMs: Long, runJob: Job, keepLockedSummary: String? = null): String? {
         val manager = overlay ?: return null
         val last = manager.state.value.lines.lastOrNull()
+        if (keepLockedSummary != null) {
+            withContext(Dispatchers.Main.immediate) {
+                manager.finishInput(runJob)
+                guarded("enterCompletedLock") { manager.enterCompletedLock(keepLockedSummary) }
+                manager.onStop = {}
+                manager.onSteer = { false }
+                overlay = null
+                overlayGate = null
+            }
+            return last
+        }
         releaseTouches()
         if (lingerMs > 0) delay(lingerMs)
         withContext(Dispatchers.Main.immediate) {

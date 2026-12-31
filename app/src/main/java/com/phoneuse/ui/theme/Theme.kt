@@ -207,6 +207,21 @@ object AccentRuntime {
         set(value) { _flow.value = value }
 }
 
+/** Live preference for rendering with the device's default system font family. */
+object AppearanceRuntime {
+    private val _useSystemFont = kotlinx.coroutines.flow.MutableStateFlow(false)
+    val useSystemFontFlow: kotlinx.coroutines.flow.StateFlow<Boolean> = _useSystemFont
+    var useSystemFont: Boolean
+        get() = _useSystemFont.value
+        set(value) { _useSystemFont.value = value }
+
+    private val _liquidGlassDock = kotlinx.coroutines.flow.MutableStateFlow(true)
+    val liquidGlassDockFlow: kotlinx.coroutines.flow.StateFlow<Boolean> = _liquidGlassDock
+    var liquidGlassDock: Boolean
+        get() = _liquidGlassDock.value
+        set(value) { _liquidGlassDock.value = value }
+}
+
 /** Glow gradient stops for the overlay border and floating Buddy ring. */
 fun com.phoneuse.app.AccentPreset.glowGradient(): List<Color> = when (this) {
     com.phoneuse.app.AccentPreset.CYAN_INDIGO -> listOf(
@@ -381,6 +396,7 @@ fun isDark(mode: ThemeMode): Boolean = when (mode) {
 fun PhoneUseTheme(
     dark: Boolean,
     fontScale: Float = 1f,
+    useSystemFont: Boolean = AppearanceRuntime.useSystemFontFlow.collectAsState().value,
     content: @Composable () -> Unit,
 ) {
     val accent by AccentRuntime.flow.collectAsState()
@@ -400,8 +416,9 @@ fun PhoneUseTheme(
             surfaceContainerHigh = c.surface, surfaceContainerHighest = c.surface, scrim = Color.Black,
         )
     }
+    val typography = if (useSystemFont) Typography() else PuTypography
     val selection = TextSelectionColors(handleColor = c.accent, backgroundColor = c.accent.copy(alpha = 0.22f))
-    MaterialTheme(colorScheme = scheme, typography = PuTypography) {
+    MaterialTheme(colorScheme = scheme, typography = typography) {
         CompositionLocalProvider(
             LocalPu provides c,
             androidx.compose.foundation.text.selection.LocalTextSelectionColors provides selection,

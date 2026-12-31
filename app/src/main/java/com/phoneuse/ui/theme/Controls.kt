@@ -1,6 +1,12 @@
 package com.phoneuse.ui.theme
 
+import android.graphics.RenderEffect
+import android.graphics.Shader
+import android.os.Build
+import androidx.compose.runtime.collectAsState
 import androidx.compose.ui.draw.shadow
+import androidx.compose.ui.graphics.asComposeRenderEffect
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.animateContentSize
 import androidx.compose.animation.core.animateDpAsState
@@ -396,47 +402,103 @@ data class PuTab<T>(val value: T, val label: String, val icon: ImageVector, val 
 /**
  * The bottom tabs: a floating pill of icons. The open one is a dark pill with its name beside the icon, and it widens
  * smoothly as it opens; the others are icons only, their names read aloud.
+ * On Android 12+ with Liquid Glass enabled (and not in Slow mode), applies a frosted translucent blur & specular refraction rim.
  */
 @Composable
 fun <T> TabBar(tabs: List<PuTab<T>>, selected: T, onSelect: (T) -> Unit, modifier: Modifier = Modifier) {
+    val liquidGlassEnabled by AppearanceRuntime.liquidGlassDockFlow.collectAsState()
+    val useGlass = liquidGlassEnabled &&
+        !com.phoneuse.service.SettleSpeed.reducedMotion &&
+        Build.VERSION.SDK_INT >= Build.VERSION_CODES.S
+    val c = pu
+
+    val glassBorderBrush = if (useGlass) {
+        Brush.verticalGradient(
+            listOf(
+                Color.White.copy(alpha = if (c.dark) 0.28f else 0.72f),
+                c.glowCyan.copy(alpha = if (c.dark) 0.22f else 0.28f),
+                Color.White.copy(alpha = if (c.dark) 0.06f else 0.30f),
+            ),
+        )
+    } else {
+        Brush.verticalGradient(listOf(c.lineSoft, c.lineSoft))
+    }
+
     Box(modifier.fillMaxWidth().padding(horizontal = 24.dp, vertical = 6.dp), contentAlignment = Alignment.Center) {
-        Row(
+        Box(
             Modifier
                 .widthIn(max = 420.dp)
                 .fillMaxWidth()
-                .shadow(14.dp, CircleShape, ambientColor = Color(0x221D1834), spotColor = Color(0x221D1834))
-                .clip(CircleShape)
-                .background(pu.surface)
-                .border(1.dp, pu.lineSoft, CircleShape)
-                .selectableGroup()
-                .padding(6.dp),
-            horizontalArrangement = Arrangement.spacedBy(2.dp),
+                .shadow(
+                    elevation = if (useGlass) 18.dp else 14.dp,
+                    shape = CircleShape,
+                    ambientColor = if (useGlass && c.dark) c.glowCyan.copy(alpha = 0.22f) else Color(0x221D1834),
+                    spotColor = if (useGlass && c.dark) c.glowIndigo.copy(alpha = 0.26f) else Color(0x221D1834),
+                )
+                .clip(CircleShape),
         ) {
-            for (tab in tabs) {
-                val on = tab.value == selected
-                val fill by animateColorAsState(if (on) pu.primary else Color.Transparent, label = "tabFill")
-                val tint by animateColorAsState(if (on) pu.onPrimary else pu.text, label = "tab")
-                // The open tab takes more of the row, so its name fits beside the icon.
-                val share by animateFloatAsState(if (on) 1.9f else 1f, spring(stiffness = 500f), label = "tabShare")
-                Box(
-                    Modifier
-                        .weight(share)
-                        .height(48.dp)
-                        .clip(CircleShape)
-                        .background(fill)
-                        .selectable(selected = on, role = Role.Tab) { onSelect(tab.value) }
-                        .semantics { contentDescription = tab.label },
-                    contentAlignment = Alignment.Center,
-                ) {
-                    Row(Modifier.animateContentSize(spring(stiffness = 500f)).padding(horizontal = 8.dp), verticalAlignment = Alignment.CenterVertically) {
-                        Box(contentAlignment = Alignment.TopEnd) {
-                            Icon(if (on) tab.filled else tab.icon, null, tint = tint, modifier = Modifier.size(22.dp))
-                            if (tab.badge) Box(Modifier.size(8.dp).clip(CircleShape).background(pu.accent))
+            // Frosted blur backdrop layer (separate from foreground icons so text stays razor sharp).
+            Box(
+                Modifier
+                    .matchParentSize()
+                    .graphicsLayer {
+                        if (useGlass && Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
+                            renderEffect = RenderEffect.createBlurEffect(
+                                28f, 28f, Shader.TileMode.CLAMP,
+                            ).asComposeRenderEffect()
                         }
-                        if (on) Text(
-                            tab.label, color = tint, fontSize = 14.sp, fontWeight = FontWeight.SemiBold, maxLines = 1, softWrap = false,
-                            overflow = TextOverflow.Clip, modifier = Modifier.padding(start = 7.dp).clearAndSetSemantics {},
-                        )
+                    }
+                    .background(
+                        if (useGlass) {
+                            Brush.verticalGradient(
+                                if (c.dark) listOf(
+                                    Color(0xFF141824).copy(alpha = 0.78f),
+                                    Color(0xFF0A0C12).copy(alpha = 0.72f),
+                                ) else listOf(
+                                    Color.White.copy(alpha = 0.80f),
+                                    Color(0xFFF1F5F9).copy(alpha = 0.68f),
+                                ),
+                            )
+                        } else {
+                            Brush.verticalGradient(listOf(c.surface, c.surface))
+                        },
+                    ),
+            )
+            // Specular refraction edge + crisp foreground tabs
+            Row(
+                Modifier
+                    .fillMaxWidth()
+                    .border(if (useGlass) 1.2.dp else 1.dp, glassBorderBrush, CircleShape)
+                    .selectableGroup()
+                    .padding(6.dp),
+                horizontalArrangement = Arrangement.spacedBy(2.dp),
+            ) {
+                for (tab in tabs) {
+                    val on = tab.value == selected
+                    val fill by animateColorAsState(if (on) c.primary else Color.Transparent, label = "tabFill")
+                    val tint by animateColorAsState(if (on) c.onPrimary else c.text, label = "tab")
+                    // The open tab takes more of the row, so its name fits beside the icon.
+                    val share by animateFloatAsState(if (on) 1.9f else 1f, spring(stiffness = 500f), label = "tabShare")
+                    Box(
+                        Modifier
+                            .weight(share)
+                            .height(48.dp)
+                            .clip(CircleShape)
+                            .background(fill)
+                            .selectable(selected = on, role = Role.Tab) { onSelect(tab.value) }
+                            .semantics { contentDescription = tab.label },
+                        contentAlignment = Alignment.Center,
+                    ) {
+                        Row(Modifier.animateContentSize(spring(stiffness = 500f)).padding(horizontal = 8.dp), verticalAlignment = Alignment.CenterVertically) {
+                            Box(contentAlignment = Alignment.TopEnd) {
+                                Icon(if (on) tab.filled else tab.icon, null, tint = tint, modifier = Modifier.size(22.dp))
+                                if (tab.badge) Box(Modifier.size(8.dp).clip(CircleShape).background(c.accent))
+                            }
+                            if (on) Text(
+                                tab.label, color = tint, fontSize = 14.sp, fontWeight = FontWeight.SemiBold, maxLines = 1, softWrap = false,
+                                overflow = TextOverflow.Clip, modifier = Modifier.padding(start = 7.dp).clearAndSetSemantics {},
+                            )
+                        }
                     }
                 }
             }

@@ -106,11 +106,15 @@ private const val EDGE_DP = 4f
 private const val GLOW_DP = 34f
 
 @Composable
-fun BorderGlow(phase: AgentPhase) {
+fun BorderGlow(phase: AgentPhase, completed: Boolean = false) {
     val accent by com.phoneuse.ui.theme.AccentRuntime.flow.collectAsState()
-    val glowColors = accent.glowGradient()
-    val glowSoft = accent.glowSoft()
-    val pulsing = phase == AgentPhase.THINKING && !com.phoneuse.service.SettleSpeed.reducedMotion
+    val glowColors = if (completed) {
+        listOf(Color(0xFF10B981), Color(0xFF22D3EE), Color(0xFF34D399), Color(0xFF10B981))
+    } else {
+        accent.glowGradient()
+    }
+    val glowSoft = if (completed) Color(0xFF10B981) else accent.glowSoft()
+    val pulsing = !completed && phase == AgentPhase.THINKING && !com.phoneuse.service.SettleSpeed.reducedMotion
     // The animation exists only while THINKING (and motion isn't reduced for low-end phones).
     val animated: State<Float>? = if (pulsing) {
         rememberInfiniteTransition(label = "border").animateFloat(
@@ -125,9 +129,74 @@ fun BorderGlow(phase: AgentPhase) {
     Box(
         Modifier
             .fillMaxSize()
-            .graphicsLayer { alpha = animated?.value ?: 0.85f }
+            .graphicsLayer { alpha = animated?.value ?: if (completed) 0.92f else 0.85f }
             .drawBehind { drawInnerGlow(glowColors, glowSoft) },
     )
+}
+
+/**
+ * Clickable red "×" button anchored above the full-screen Autonomous Task Touch-Lock overlay.
+ * Stops the running task when active, or unlocks the screen once the task has finished.
+ */
+@Composable
+fun TouchLockCloseButton(
+    completed: Boolean,
+    onClick: () -> Unit,
+) {
+    Box(
+        modifier = Modifier
+            .size(44.dp)
+            .clip(CircleShape)
+            .background(Color(0xFFE11D48))
+            .border(1.5.dp, Color.White.copy(alpha = 0.85f), CircleShape)
+            .clickable(role = Role.Button, onClick = onClick)
+            .semantics {
+                contentDescription = if (completed) tr("Unlock screen", "화면 잠금 해제") else tr("Stop and unlock", "중단하고 잠금 해제")
+            },
+        contentAlignment = Alignment.Center,
+    ) {
+        Text(
+            text = "×",
+            color = Color.White,
+            fontSize = 24.sp,
+            fontWeight = FontWeight.Bold,
+        )
+    }
+}
+
+/** Compact floating pill shown while the screen remains locked after task completion. */
+@Composable
+fun TouchLockCompletedBadge(summary: String? = null) {
+    Box(
+        modifier = Modifier
+            .fillMaxSize()
+            .padding(top = 48.dp, start = 16.dp, end = 72.dp),
+        contentAlignment = Alignment.TopCenter,
+    ) {
+        Row(
+            modifier = Modifier
+                .clip(RoundedCornerShape(24.dp))
+                .background(Color(0xDD090D16))
+                .border(1.dp, Color(0xFF10B981).copy(alpha = 0.7f), RoundedCornerShape(24.dp))
+                .padding(horizontal = 14.dp, vertical = 8.dp),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(8.dp),
+        ) {
+            Icon(PuIcons.Lock, contentDescription = null, tint = Color(0xFF34D399), modifier = Modifier.size(16.dp))
+            Text(
+                text = if (!summary.isNullOrBlank()) {
+                    tr("Done · Tap × to unlock", "완료 · × 눌러서 해제")
+                } else {
+                    tr("Task complete · Tap × to unlock", "작업 완료 · × 눌러서 잠금 해제")
+                },
+                color = Color.White,
+                fontSize = 13.sp,
+                fontWeight = FontWeight.SemiBold,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+            )
+        }
+    }
 }
 
 private fun DrawScope.drawInnerGlow(glowColors: List<Color>, glowSoft: Color) {

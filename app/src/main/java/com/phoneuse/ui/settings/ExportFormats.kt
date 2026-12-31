@@ -97,7 +97,7 @@ object ExportFormats {
     }
 
     fun text(conversations: List<Pair<Conversation, List<ChatMessage>>>, attachments: Boolean, exportedAt: Long, zone: ZoneId = ZoneId.systemDefault()): String = buildString {
-        append("OpenPhoneUse · ").append(time(exportedAt, zone)).append("\n")
+        append("KAIRO · ").append(time(exportedAt, zone)).append("\n")
         for ((c, messages) in conversations) {
             append("\n==== ").append(c.title.ifBlank { "—" }).append(" ====\n")
             for (m in messages) {

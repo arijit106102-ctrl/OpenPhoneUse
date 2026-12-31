@@ -154,22 +154,37 @@ internal fun NotificationsPage(settings: SettingsStore, resumeTick: Int, onBack:
     }
     if (quietDialog) ChoiceDialog(
         tr("Quiet hours", "방해하지 않는 시간"), QUIET_OPTIONS.map { it to quietLabel(it) }, if (quiet.on) quiet else QUIET_OPTIONS.first(), { quietDialog = false },
-        note = tr("During this time, OpenPhoneUse notifications arrive without sound or vibration.", "이 시간에는 OpenPhoneUse 알림이 소리와 진동 없이 와요."),
+        note = tr("During this time, KAIRO notifications arrive without sound or vibration.", "이 시간에는 KAIRO 알림이 소리와 진동 없이 와요."),
     ) { v -> scope.launch { settings.setQuietHours(v) } }
 }
 
 /** "음성": the dictation language and wait, reading answers aloud and alarm approval by voice. */
 @Composable
 internal fun VoicePage(settings: SettingsStore, onBack: () -> Unit, modifier: Modifier = Modifier) {
+    val context = LocalContext.current
     val scope = rememberCoroutineScope()
     val voice by settings.voiceLanguage.collectAsState(SettingsStore.DEFAULT_VOICE_LANGUAGE)
     val voiceGender by settings.voiceGender.collectAsState(com.phoneuse.app.VoiceGender.FEMALE)
     val dictationWait by settings.dictationWaitSeconds.collectAsState(SettingsStore.DEFAULT_DICTATION_WAIT_SECONDS)
     val readAloud by settings.readAloud.collectAsState(false)
+    val elevenLabsKey by settings.elevenLabsApiKey.collectAsState("")
+    val elevenLabsVoiceId by settings.elevenLabsVoiceId.collectAsState(com.phoneuse.voice.ElevenLabsVoices.DEFAULT_VOICE_ID)
+    val voiceLockEnabled by settings.voiceLockEnabled.collectAsState(false)
+    val voiceLockThreshold by settings.voiceLockThreshold.collectAsState(com.phoneuse.voice.VoiceLock.DEFAULT_THRESHOLD)
+    val voiceLockProfileRaw by settings.voiceLockProfile.collectAsState(null)
+    val enrolledProfile = remember(voiceLockProfileRaw) { com.phoneuse.voice.VoiceLock.deserializeEmbedding(voiceLockProfileRaw) }
+
     var choice by remember { mutableStateOf<Choice?>(null) }
+    var elevenKeyDialog by remember { mutableStateOf(false) }
+    var elevenVoiceDialog by remember { mutableStateOf(false) }
+    var enrolling by remember { mutableStateOf(false) }
+    var verifying by remember { mutableStateOf(false) }
+    var voiceLockStatus by remember { mutableStateOf<String?>(null) }
+
     val genderOptions = listOf(
-        com.phoneuse.app.VoiceGender.FEMALE to tr("Female (Aoede / Kore)", "여성 (Aoede / Kore)"),
-        com.phoneuse.app.VoiceGender.MALE to tr("Male (Puck / Fenrir)", "남성 (Puck / Fenrir)"),
+        com.phoneuse.app.VoiceGender.FEMALE to tr("Female", "여성"),
+        com.phoneuse.app.VoiceGender.MALE to tr("Male", "남성"),
+        com.phoneuse.app.VoiceGender.SKY to tr("Sky (Aoede)", "Sky (Aoede)"),
     )
     SettingsPage(tr("Voice", "음성"), onBack, modifier) {
         Section(tr("Speaking to it", "말로 부탁하기"))
@@ -180,6 +195,113 @@ internal fun VoicePage(settings: SettingsStore, onBack: () -> Unit, modifier: Mo
         Section(tr("Assistant voice persona", "어시스턴트 목소리"))
         AnchoredSegment("voice.gender") {
             Segmented(genderOptions, voiceGender, { scope.launch { settings.setVoiceGender(it) } })
+        }
+        Note(tr("Sky pairs Aoede / Zephyr for a warm, airy conversational tone.", "Sky는 Aoede / Zephyr 조합으로 부드럽고 자연스러운 대화 톤을 제공해요."))
+        Section(tr("ElevenLabs voice (optional)", "ElevenLabs 음성 (선택)"))
+        Group {
+            NavRow(
+                PuIcons.Lock,
+                tr("ElevenLabs API Key", "ElevenLabs API 키"),
+                if (elevenLabsKey.isNotBlank()) tr("Saved", "저장됨") else tr("Not set", "미설정"),
+                sub = tr("Optional custom cloud TTS voice synthesis", "선택 사항: 클라우드 음성 합성 API 키"),
+                onClick = { elevenKeyDialog = true },
+                first = true,
+                anchor = "voice.elevenLabsKey",
+            )
+            NavRow(
+                PuIcons.Spark,
+                tr("ElevenLabs voice", "ElevenLabs 목소리"),
+                com.phoneuse.voice.ElevenLabsVoices.labelFor(elevenLabsVoiceId),
+                onClick = { elevenVoiceDialog = true },
+                anchor = "voice.elevenLabsVoice",
+            )
+        }
+        Section(tr("On-device Voice Lock", "기기 내 보이스 락"))
+        Group {
+            SwitchRow(
+                PuIcons.Shield,
+                tr("Require owner voice", "소유자 음성만 허용"),
+                tr("Gates voice triggers using local cosine-similarity verification (threshold ${"%.2f".format(voiceLockThreshold)}).", "로컬 코사인 유사도 검증(임계값 ${"%.2f".format(voiceLockThreshold)})으로 소유자 음성만 허용해요."),
+                checked = voiceLockEnabled,
+                enabled = enrolledProfile != null || voiceLockEnabled,
+                first = true,
+                anchor = "voice.lock",
+            ) { v -> scope.launch { settings.setVoiceLockEnabled(v) } }
+            NavRow(
+                PuIcons.Mic,
+                if (enrolling) tr("Recording sample…", "음성 샘플 녹음 중…") else tr("Enroll owner voice", "소유자 음성 등록"),
+                if (enrolledProfile != null) tr("Enrolled", "등록됨") else tr("Not enrolled", "미등록"),
+                sub = voiceLockStatus ?: tr("Captures 3 short on-device samples. Never leaves your phone.", "기기 내에서 짧은 음성 샘플 3개를 저장해요. 외부로 전송되지 않아요."),
+                onClick = {
+                    if (enrolling || verifying) return@NavRow
+                    if (!Permissions.status(context, PermissionKey.MICROPHONE).granted) {
+                        Permissions.open(context, PermissionKey.MICROPHONE)
+                        return@NavRow
+                    }
+                    scope.launch {
+                        enrolling = true
+                        val samples = mutableListOf<FloatArray>()
+                        for (i in 1..3) {
+                            voiceLockStatus = tr("Speak now ($i/3)…", "지금 말씀해 주세요 ($i/3)…")
+                            val pcm = com.phoneuse.voice.VoiceLock.recordSample(2000L)
+                            val emb = pcm?.let { com.phoneuse.voice.VoiceLock.extractEmbedding(it) }
+                            if (emb != null) samples += emb
+                        }
+                        val profile = com.phoneuse.voice.VoiceLock.enroll(samples)
+                        if (profile != null) {
+                            settings.setVoiceLockProfile(com.phoneuse.voice.VoiceLock.serializeEmbedding(profile))
+                            settings.setVoiceLockEnabled(true)
+                            voiceLockStatus = tr("Voiceprint saved (${samples.size}/3 samples)", "보이스프린트 저장됨 (${samples.size}/3)")
+                            Toast.makeText(context, tr("Owner voice enrolled", "소유자 음성 등록 완료"), Toast.LENGTH_SHORT).show()
+                        } else {
+                            voiceLockStatus = tr("Too quiet or noisy — please try again", "소리가 작거나 잡음이 많아요. 다시 시도해 주세요")
+                        }
+                        enrolling = false
+                    }
+                },
+                anchor = "voice.lockEnroll",
+            )
+            if (enrolledProfile != null) {
+                NavRow(
+                    PuIcons.Check,
+                    if (verifying) tr("Verifying…", "검증 중…") else tr("Test voice match", "음성 일치 테스트"),
+                    null,
+                    sub = tr("Checks cosine similarity against your enrolled voiceprint", "등록된 보이스프린트와 코사인 유사도를 비교해요"),
+                    onClick = {
+                        if (verifying || enrolling) return@NavRow
+                        scope.launch {
+                            verifying = true
+                            voiceLockStatus = tr("Speak to verify…", "확인할 음성을 말씀해 주세요…")
+                            val pcm = com.phoneuse.voice.VoiceLock.recordSample(2000L)
+                            val candidate = pcm?.let { com.phoneuse.voice.VoiceLock.extractEmbedding(it) }
+                            if (candidate != null) {
+                                val score = com.phoneuse.voice.VoiceLock.cosineSimilarity(candidate, enrolledProfile)
+                                val matched = score >= voiceLockThreshold
+                                voiceLockStatus = if (matched) {
+                                    tr("Matched (${"%.2f".format(score)} ≥ ${"%.2f".format(voiceLockThreshold)})", "일치함 (${"%.2f".format(score)})")
+                                } else {
+                                    tr("Rejected (${"%.2f".format(score)} < ${"%.2f".format(voiceLockThreshold)})", "불일치 (${"%.2f".format(score)})")
+                                }
+                            } else {
+                                voiceLockStatus = tr("Could not capture clear speech", "음성을 명확히 인식하지 못했어요")
+                            }
+                            verifying = false
+                        }
+                    },
+                )
+                SettingRow(
+                    PuIcons.Trash,
+                    tr("Clear enrolled voiceprint", "등록된 음성 삭제"),
+                    color = pu.danger,
+                    onClick = {
+                        scope.launch {
+                            settings.setVoiceLockEnabled(false)
+                            settings.setVoiceLockProfile(null)
+                            voiceLockStatus = tr("Voiceprint cleared", "보이스프린트가 삭제되었어요")
+                        }
+                    },
+                )
+            }
         }
         Section(tr("It speaks", "읽어 주기"))
         Group {
@@ -193,6 +315,30 @@ internal fun VoicePage(settings: SettingsStore, onBack: () -> Unit, modifier: Mo
             note = tr("How long the mic waits for your first word. In the chat box and the floating panel it also waits this long through a pause.", "마이크가 첫마디를 기다리는 시간이에요. 채팅 입력창과 플로팅 패널에서는 말하다 멈췄을 때도 이만큼 기다려요."),
         ) { seconds -> scope.launch { settings.setDictationWaitSeconds(seconds) } }
         else -> Unit
+    }
+    if (elevenKeyDialog) {
+        var keyDraft by rememberSaveable { mutableStateOf(elevenLabsKey) }
+        PuDialog(
+            title = tr("ElevenLabs API Key", "ElevenLabs API 키"),
+            onDismiss = { elevenKeyDialog = false },
+            confirm = tr("Save", "저장"),
+            onConfirm = {
+                elevenKeyDialog = false
+                scope.launch { settings.setElevenLabsApiKey(keyDraft) }
+            },
+        ) {
+            BodyText(tr("Stored encrypted on this device with Android Keystore. Leave blank to clear.", "Android Keystore로 암호화되어 기기에 저장돼요. 비우면 삭제됩니다."), Modifier.padding(bottom = 10.dp), pu.textSub)
+            FieldBox(keyDraft, { keyDraft = it.trim() }, "xi-...", tr("ElevenLabs API Key", "ElevenLabs API 키"), fill = pu.sunken)
+        }
+    }
+    if (elevenVoiceDialog) {
+        val options = com.phoneuse.voice.ElevenLabsVoices.PRESETS.map { it.id to "${it.name} · ${it.description}" }
+        ChoiceDialog(
+            tr("ElevenLabs voice", "ElevenLabs 목소리"),
+            options,
+            elevenLabsVoiceId,
+            { elevenVoiceDialog = false },
+        ) { id -> scope.launch { settings.setElevenLabsVoiceId(id) } }
     }
 }
 
@@ -263,6 +409,26 @@ internal fun DisplayPage(settings: SettingsStore, theme: ThemeMode, onBack: () -
         }
         Section(tr("Text size", "글자 크기"))
         AnchoredSegment("display.font") { Segmented(FONT_LABELS, fontSize, { scope.launch { settings.setFontSize(it) } }) }
+        val useSystemFont by settings.useSystemFont.collectAsState(false)
+        val liquidGlass by settings.liquidGlassDock.collectAsState(true)
+        Section(tr("Appearance effects", "화면 효과"))
+        Group {
+            SwitchRow(
+                PuIcons.Lines,
+                tr("Use System Font", "시스템 폰트 사용"),
+                tr("Switches typography to your device's default system font family.", "기기의 기본 시스템 글꼴로 표시해요."),
+                checked = useSystemFont,
+                first = true,
+                anchor = "display.systemFont",
+            ) { v -> scope.launch { settings.setUseSystemFont(v) } }
+            SwitchRow(
+                PuIcons.Spark,
+                tr("Liquid Glass dock", "리퀴드 글래스 독"),
+                tr("Android 12+ blur and specular refraction on the floating bottom dock (auto-off in Slow mode).", "하단 플로팅 독에 Android 12+ 블러 및 굴절 효과를 적용해요 (천천히 모드에서는 자동 해제)."),
+                checked = liquidGlass,
+                anchor = "display.liquidGlass",
+            ) { v -> scope.launch { settings.setLiquidGlassDock(v) } }
+        }
     }
 }
 
@@ -309,8 +475,15 @@ internal fun AdvancedPage(settings: SettingsStore, onBack: () -> Unit, modifier:
 @Composable
 internal fun AboutPage(onOpenLicenses: () -> Unit, onBack: () -> Unit, modifier: Modifier = Modifier) {
     SettingsPage(tr("About", "앱 정보"), onBack, modifier) {
-        Text("OpenPhoneUse", Modifier.fillMaxWidth().padding(top = 16.dp), fontSize = 20.sp, color = pu.text, textAlign = TextAlign.Center)
-        Text(tr("An open-source AI that uses your phone for you", "폰을 대신 써 주는 오픈소스 AI"), Modifier.fillMaxWidth().padding(top = 2.dp, bottom = 10.dp), fontSize = 13.sp, color = pu.textSub, textAlign = TextAlign.Center)
+        Column(
+            Modifier.fillMaxWidth().padding(top = 18.dp, bottom = 12.dp),
+            horizontalAlignment = Alignment.CenterHorizontally,
+            verticalArrangement = Arrangement.spacedBy(8.dp),
+        ) {
+            com.phoneuse.ui.theme.KairoLogo(size = 76.dp)
+            Text("KAIRO", fontSize = 22.sp, fontWeight = FontWeight.Bold, letterSpacing = 4.sp, color = pu.text, textAlign = TextAlign.Center)
+            Text(tr("Your warm, intelligent AI phone companion", "당신의 폰을 대신 써 주는 따뜻한 AI 동반자"), fontSize = 13.sp, color = pu.textSub, textAlign = TextAlign.Center)
+        }
         Group {
             SettingRow(PuIcons.Info, tr("Version", "버전"), anchor = "about.version") { ValueText(BuildConfig.VERSION_NAME, mono = true, chevron = false) }
             NavRow(PuIcons.File, tr("Open-source licenses", "오픈소스 라이선스"), null, sub = tr("Libraries bundled in this app", "이 앱에 들어 있는 라이브러리"), onClick = onOpenLicenses, anchor = "about.licenses")

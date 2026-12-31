@@ -5,6 +5,7 @@ import androidx.datastore.core.DataStore
 import androidx.datastore.preferences.core.Preferences
 import androidx.datastore.preferences.core.booleanPreferencesKey
 import androidx.datastore.preferences.core.edit
+import androidx.datastore.preferences.core.floatPreferencesKey
 import androidx.datastore.preferences.core.intPreferencesKey
 import androidx.datastore.preferences.core.longPreferencesKey
 import androidx.datastore.preferences.core.stringPreferencesKey
@@ -70,6 +71,7 @@ enum class VoiceGender(
 ) {
     FEMALE(primaryGeminiVoice = "Aoede", geminiVoices = listOf("Aoede", "Kore"), ttsPitch = 1.08f),
     MALE(primaryGeminiVoice = "Puck", geminiVoices = listOf("Puck", "Fenrir"), ttsPitch = 0.88f),
+    SKY(primaryGeminiVoice = "Aoede", geminiVoices = listOf("Aoede", "Zephyr"), ttsPitch = 1.04f),
 }
 
 /**
@@ -229,8 +231,19 @@ class SettingsStore internal constructor(
     val fontSize: Flow<FontSize> = store.data.map { prefs -> enumOf(prefs[FONT_SIZE], FontSize.DEFAULT) }
     val accentPreset: Flow<AccentPreset> = store.data.map { prefs -> enumOf(prefs[ACCENT_PRESET], AccentPreset.CYAN_INDIGO) }
     val floatingBubble: Flow<Boolean> = store.data.map { it[FLOATING_BUBBLE] ?: false }
+    val useSystemFont: Flow<Boolean> = store.data.map { it[USE_SYSTEM_FONT] ?: false }
+    val liquidGlassDock: Flow<Boolean> = store.data.map { it[LIQUID_GLASS_DOCK] ?: true }
     val voiceLanguage: Flow<VoiceLanguage> = store.data.map { prefs -> enumOf(prefs[VOICE_LANG], DEFAULT_VOICE_LANGUAGE) }
     val voiceGender: Flow<VoiceGender> = store.data.map { prefs -> enumOf(prefs[VOICE_GENDER], VoiceGender.FEMALE) }
+    val elevenLabsApiKey: Flow<String> = store.data.map { prefs ->
+        prefs[secretKey(KEY_ELEVENLABS)]?.let { openSecret(it) } ?: ""
+    }
+    val elevenLabsVoiceId: Flow<String> = store.data.map { prefs ->
+        prefs[ELEVENLABS_VOICE_ID]?.takeIf { it.isNotBlank() } ?: com.phoneuse.voice.ElevenLabsVoices.DEFAULT_VOICE_ID
+    }
+    val voiceLockEnabled: Flow<Boolean> = store.data.map { it[VOICE_LOCK_ENABLED] ?: false }
+    val voiceLockThreshold: Flow<Float> = store.data.map { it[VOICE_LOCK_THRESHOLD] ?: com.phoneuse.voice.VoiceLock.DEFAULT_THRESHOLD }
+    val voiceLockProfile: Flow<String?> = store.data.map { it[VOICE_LOCK_PROFILE] }
 
     /** Settings "받아쓰기 대기 시간": how long the mic waits for the first word and through a pause, in seconds. */
     val dictationWaitSeconds: Flow<Int> = store.data.map { prefs ->
@@ -427,12 +440,43 @@ class SettingsStore internal constructor(
         store.edit { it[FLOATING_BUBBLE] = v }
     }
 
+    suspend fun setUseSystemFont(v: Boolean) {
+        store.edit { it[USE_SYSTEM_FONT] = v }
+    }
+
+    suspend fun setLiquidGlassDock(v: Boolean) {
+        store.edit { it[LIQUID_GLASS_DOCK] = v }
+    }
+
     suspend fun setVoiceLanguage(v: VoiceLanguage) {
         store.edit { it[VOICE_LANG] = v.name }
     }
 
     suspend fun setVoiceGender(v: VoiceGender) {
         store.edit { it[VOICE_GENDER] = v.name }
+    }
+
+    suspend fun setElevenLabsApiKey(v: String) {
+        writeSecret(KEY_ELEVENLABS, v.trim().ifEmpty { null })
+    }
+
+    suspend fun setElevenLabsVoiceId(v: String) {
+        store.edit { it[ELEVENLABS_VOICE_ID] = v.trim() }
+    }
+
+    suspend fun setVoiceLockEnabled(v: Boolean) {
+        store.edit { it[VOICE_LOCK_ENABLED] = v }
+    }
+
+    suspend fun setVoiceLockThreshold(v: Float) {
+        store.edit { it[VOICE_LOCK_THRESHOLD] = v.coerceIn(0.5f, 0.98f) }
+    }
+
+    suspend fun setVoiceLockProfile(serialized: String?) {
+        store.edit { prefs ->
+            if (serialized.isNullOrBlank()) prefs.remove(VOICE_LOCK_PROFILE)
+            else prefs[VOICE_LOCK_PROFILE] = serialized
+        }
     }
 
     suspend fun setDictationWaitSeconds(seconds: Int) {
@@ -538,8 +582,15 @@ class SettingsStore internal constructor(
         private val FONT_SIZE = stringPreferencesKey("font_size")
         private val ACCENT_PRESET = stringPreferencesKey("accent_preset")
         private val FLOATING_BUBBLE = booleanPreferencesKey("floating_bubble")
+        private val USE_SYSTEM_FONT = booleanPreferencesKey("use_system_font")
+        private val LIQUID_GLASS_DOCK = booleanPreferencesKey("liquid_glass_dock")
         private val VOICE_LANG = stringPreferencesKey("voice_language")
         private val VOICE_GENDER = stringPreferencesKey("voice_gender")
+        const val KEY_ELEVENLABS = "elevenlabs_api_key"
+        private val ELEVENLABS_VOICE_ID = stringPreferencesKey("elevenlabs_voice_id")
+        private val VOICE_LOCK_ENABLED = booleanPreferencesKey("voice_lock_enabled")
+        private val VOICE_LOCK_THRESHOLD = floatPreferencesKey("voice_lock_threshold")
+        private val VOICE_LOCK_PROFILE = stringPreferencesKey("voice_lock_profile")
         private val DICTATION_WAIT_SECONDS = intPreferencesKey("dictation_wait_seconds")
         private val READ_ALOUD = booleanPreferencesKey("read_aloud")
         private val GEMINI_LIVE = booleanPreferencesKey("experimental_gemini_live")

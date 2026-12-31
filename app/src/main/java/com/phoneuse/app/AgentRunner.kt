@@ -750,8 +750,11 @@ class AgentRunner(
     private suspend fun endRun(e: EndOfRun, runJob: Job) {
         val updates = steering
         steering = null
-        // Touches come back first, before any storage work.
-        e.overlay.releaseTouches()
+        // Keep the full-screen touch-lock engaged on normal autonomous completion until the user taps "×".
+        val keepCompletedLock = !e.cancelled && e.deviceUsed && e.outcome == RunOutcome.FINISHED
+        if (!keepCompletedLock) {
+            e.overlay.releaseTouches()
+        }
         endProgress(e.progress)
         updates?.finish()
         val id = e.conversation
@@ -816,7 +819,11 @@ class AgentRunner(
         val usedDevice = e.deviceUsed && !uiVisible.value
         val shouldReturn = ReturnPolicy.shouldReturn(e.source, usedDevice, e.stayInApp, e.outcome)
         // Finish any open dictation before bringing another activity forward or reading the reply aloud.
-        val last = e.overlay.release(if (e.cancelled || shouldReturn) 0 else RESULT_LINGER_MS, runJob)
+        val last = e.overlay.release(
+            lingerMs = if (e.cancelled || shouldReturn) 0 else RESULT_LINGER_MS,
+            runJob = runJob,
+            keepLockedSummary = if (keepCompletedLock) (answer ?: "Done") else null,
+        )
         if (id != null && answer != null && !e.cancelled && e.source != Source.ROUTINE) {
             guarded("read aloud") {
                 if (settings.readAloud.first()) ReadAloud.speak(context, answer, settings.voiceLanguage.first().tag)

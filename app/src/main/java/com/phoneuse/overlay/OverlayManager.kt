@@ -76,15 +76,19 @@ class OverlayManager(private val service: PhoneUseAccessibilityService) : Overla
     private var blocker: View? = null
     private var border: ComposeView? = null
     private var dock: ComposeView? = null
+    private var lockCloseBtn: ComposeView? = null
     private var blockerParams: WindowManager.LayoutParams? = null
     private var borderParams: WindowManager.LayoutParams? = null
     private var dockParams: WindowManager.LayoutParams? = null
+    private var lockCloseParams: WindowManager.LayoutParams? = null
     private var dockFitInsets = 0
 
     @Volatile
     private var shown = false
     private var blocking = true
     private var inputFocusable = false
+    private var taskCompletedLocked by mutableStateOf(false)
+    private var completionSummary by mutableStateOf<String?>(null)
     private var handoffId: Long? = null
     private var handoffAtBottom = false
     private var movedFrom: Bounds? = null
@@ -157,7 +161,14 @@ class OverlayManager(private val service: PhoneUseAccessibilityService) : Overla
         val borderView = composeView {
             val s by state.collectAsState()
             val marks by touches.collectAsState()
-            if (live == null) BorderGlow(s.phase) else LiveMarker(live)
+            if (live == null) {
+                BorderGlow(s.phase, completed = taskCompletedLocked)
+                if (taskCompletedLocked) {
+                    TouchLockCompletedBadge(summary = completionSummary)
+                }
+            } else {
+                LiveMarker(live)
+            }
             TouchMarks(marks)
         }
         wm.addView(borderView, gp)
@@ -174,7 +185,7 @@ class OverlayManager(private val service: PhoneUseAccessibilityService) : Overla
             gravity = dockGravity
             @Suppress("DEPRECATION") // the replacement (setFitInsetsTypes) does not cover IME resizing on API 30
             softInputMode = WindowManager.LayoutParams.SOFT_INPUT_ADJUST_RESIZE
-            title = "PhoneUse dock"
+            title = "KAIRO dock"
         }
         val draft = PanelDraft()
         panelDraft = draft
@@ -229,23 +240,77 @@ class OverlayManager(private val service: PhoneUseAccessibilityService) : Overla
             if (r - l != oldR - oldL || b - t != oldB - oldT) positionHandoff()
         }
 
+        // Clickable red "×" button floating above the touch-lock blocker so the user can always unlock/stop.
+        if (live == null) {
+            val density = service.resources.displayMetrics.density
+            val cp = WindowManager.LayoutParams(
+                WindowManager.LayoutParams.WRAP_CONTENT,
+                WindowManager.LayoutParams.WRAP_CONTENT,
+                WindowManager.LayoutParams.TYPE_ACCESSIBILITY_OVERLAY,
+                WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE or WindowManager.LayoutParams.FLAG_NOT_TOUCH_MODAL,
+                PixelFormat.TRANSLUCENT,
+            ).apply {
+                gravity = Gravity.TOP or Gravity.END
+                x = (16 * density).roundToInt()
+                y = (44 * density).roundToInt()
+                title = "KAIRO touch-lock close"
+            }
+            val closeView = composeView {
+                TouchLockCloseButton(
+                    completed = taskCompletedLocked,
+                    onClick = { dismissTouchLock() },
+                )
+            }
+            wm.addView(closeView, cp)
+            lockCloseBtn = closeView
+            lockCloseParams = cp
+        }
+
         displayManager.registerDisplayListener(displayListener, main)
         applyState()
+    }
+
+    /**
+     * Keeps the full-screen touch-lock overlay active after an autonomous task completes
+     * until the user explicitly taps the red "×" button.
+     */
+    fun enterCompletedLock(summary: String? = null) = onMain {
+        if (!shown || isClosed || livePanel != null) return@onMain
+        taskCompletedLocked = true
+        completionSummary = summary?.take(140)
+        blocking = true
+        state.value = state.value.copy(phase = AgentPhase.IDLE)
+        applyState()
+    }
+
+    private fun dismissTouchLock() = onMain {
+        val wasCompleted = taskCompletedLocked
+        taskCompletedLocked = false
+        completionSummary = null
+        blocking = false
+        if (!wasCompleted) {
+            onStop()
+        }
+        hide()
     }
 
     fun hide() = onMain {
         if (!shown) return@onMain
         shown = false
+        taskCompletedLocked = false
+        completionSummary = null
         if (livePanel != null) {
             livePanel = null
             onClosed = {}
             onStop = {}
         }
         displayManager.unregisterDisplayListener(displayListener)
-        for (v in listOfNotNull(dock, border, blocker)) runCatching { wm.removeView(v) }
+        for (v in listOfNotNull(lockCloseBtn, dock, border, blocker)) runCatching { wm.removeView(v) }
+        lockCloseBtn = null
         dock = null
         border = null
         blocker = null
+        lockCloseParams = null
         blockerParams = null
         borderParams = null
         dockParams = null
@@ -538,10 +603,17 @@ class OverlayManager(private val service: PhoneUseAccessibilityService) : Overla
         // Hidden for a capture by alpha, not visibility: the view keeps drawing (an empty frame), so the frame
         // commit that awaitFramesCommitted waits for comes promptly.
         border?.alpha = if (captureDepth > 0) 0f else 1f
+        lockCloseBtn?.let { v ->
+            val p = lockCloseParams ?: return@let
+            val hidden = captureDepth > 0 || listening
+            p.flags = withFlag(p.flags, WindowManager.LayoutParams.FLAG_NOT_TOUCHABLE, hidden)
+            v.alpha = if (hidden) 0f else 1f
+            update(v, p)
+        }
         dock?.let { v ->
             val p = dockParams ?: return@let
             p.flags = withFlag(p.flags, WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE, !inputFocusable)
-            val dockHidden = dockHideDepth > 0 || listening
+            val dockHidden = dockHideDepth > 0 || listening || taskCompletedLocked
             p.flags = withFlag(p.flags, WindowManager.LayoutParams.FLAG_NOT_TOUCHABLE, dockHidden)
             // Hidden by alpha, not visibility, like the border: it keeps drawing, so its frame commit comes promptly.
             v.alpha = if (captureDepth > 0 || dockHidden) 0f else 1f
@@ -565,6 +637,7 @@ class OverlayManager(private val service: PhoneUseAccessibilityService) : Overla
         blocker?.let { v -> blockerParams?.let { update(v, it) } }
         border?.let { v -> borderParams?.let { update(v, it) } }
         dock?.let { v -> dockParams?.let { update(v, it) } }
+        lockCloseBtn?.let { v -> lockCloseParams?.let { update(v, it) } }
     }
 
     private fun fullScreenParams(touchable: Boolean): WindowManager.LayoutParams =

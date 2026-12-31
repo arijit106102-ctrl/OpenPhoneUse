@@ -91,11 +91,16 @@ object SettingsIndex {
         // Voice
         SettingEntry("voice.language", SettingsDest.VOICE, "Speak by voice", "음성으로 말하기", listOf("language", "언어", "dictation", "받아쓰기")),
         SettingEntry("voice.wait", SettingsDest.VOICE, "Dictation wait time", "받아쓰기 대기 시간", listOf("pause", "mic", "마이크")),
+        SettingEntry("voice.elevenLabsKey", SettingsDest.VOICE, "ElevenLabs API Key", "ElevenLabs API 키", listOf("elevenlabs", "tts", "voice", "api")),
+        SettingEntry("voice.elevenLabsVoice", SettingsDest.VOICE, "ElevenLabs voice", "ElevenLabs 목소리", listOf("elevenlabs", "rachel", "aria", "sarah", "roger", "adam")),
+        SettingEntry("voice.lock", SettingsDest.VOICE, "On-device Voice Lock", "기기 내 보이스 락", listOf("voice lock", "speaker", "verification", "enroll", "보이스 락")),
         SettingEntry("voice.readAloud", SettingsDest.VOICE, "Read answers aloud", "답 소리 내어 읽기", listOf("tts", "speak", "읽어")),
         // Display
         SettingEntry("display.theme", SettingsDest.DISPLAY, "Theme", "테마", listOf("dark mode", "amoled", "black", "다크 모드", "라이트")),
         SettingEntry("display.accent", SettingsDest.DISPLAY, "Accent glow", "강조 글로우 색상", listOf("accent", "color", "glow", "cyan", "emerald", "crimson", "violet", "색상")),
         SettingEntry("display.font", SettingsDest.DISPLAY, "Text size", "글자 크기", listOf("font", "폰트", "large", "크게")),
+        SettingEntry("display.systemFont", SettingsDest.DISPLAY, "Use System Font", "시스템 폰트 사용", listOf("system font", "폰트", "font")),
+        SettingEntry("display.liquidGlass", SettingsDest.DISPLAY, "Liquid Glass dock", "리퀴드 글래스 독", listOf("glass", "blur", "refraction", "dock", "블러")),
         // Privacy and data
         SettingEntry("privacy.retention", SettingsDest.PRIVACY, "Keep chat history", "대화 기록 보관", listOf("history", "기록", "delete old", "자동 삭제")),
         SettingEntry("privacy.export", SettingsDest.EXPORT, "Export chats", "대화 내보내기", listOf("backup", "백업", "json", "markdown", "download", "다운로드")),

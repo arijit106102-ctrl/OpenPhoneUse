@@ -105,7 +105,7 @@ object ReadAloud {
                 v.locale.language == locale.language && !v.isNetworkConnectionRequired &&
                     when (gender) {
                         VoiceGender.MALE -> v.name.contains("male", ignoreCase = true) && !v.name.contains("female", ignoreCase = true)
-                        VoiceGender.FEMALE -> v.name.contains("female", ignoreCase = true)
+                        VoiceGender.FEMALE, VoiceGender.SKY -> v.name.contains("female", ignoreCase = true)
                     }
             }
             if (match != null) engine.voice = match

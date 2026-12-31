@@ -231,6 +231,7 @@ fun ChatScreen(
     }
 
     var hearing by remember { mutableStateOf<VoiceState?>(null) }
+    var homeMode by remember { mutableStateOf(HomeMode.ORB) }
     val mood = if (hearing != null) BuddyMood.LISTENING else agentMood(asking = card != null, running = runningHere, acting = liveSteps.isNotEmpty())
     Box(modifier.fillMaxSize().background(c.bg)) {
         if (!progress) HomeLight(visible = home)
@@ -243,7 +244,18 @@ fun ChatScreen(
                 // The agent stands in the middle of an empty chat and moves up to the bar once there is one.
                 val large = minOf(156.dp, (maxHeight - inset) * 0.34f).coerceAtLeast(72.dp)
                 val largeTop = inset + maxOf(64.dp, (maxHeight - inset) * 0.40f - large)
-                if (home) {
+                if (home && homeMode == HomeMode.ORB && !progress) {
+                    KairoOrbHome(
+                        setup = setup,
+                        onSetupAccount = onSetupAccount,
+                        onSetupAccessibility = onSetupAccessibility,
+                        onVoiceTap = onSkydive,
+                        mood = mood,
+                        level = hearing?.level ?: 0f,
+                        topInset = inset + BAR_HEIGHT,
+                        modifier = Modifier.fillMaxSize(),
+                    )
+                } else if (home) {
                     HomeContent(
                         setup, onSetupAccount, onSetupAccessibility,
                         below = largeTop + large,
@@ -276,8 +288,23 @@ fun ChatScreen(
                         Modifier.fillMaxWidth().height(inset + BAR_HEIGHT).graphicsLayer { alpha = if (home) 0f else 1f }
                             .background(Brush.verticalGradient(0f to c.bg, 0.9f to c.bg, 1f to c.bg.copy(alpha = 0f))),
                     )
-                    AgentPresence(home, mood, large, largeTop, inset, level = hearing?.level ?: 0f)
-                    TopBar(home, mood, model, fast, showMenuButton, onMenu, onModelChip, onNewChat, geminiLive, Modifier.padding(top = inset))
+                    if (!home || homeMode == HomeMode.CHAT) {
+                        AgentPresence(home, mood, large, largeTop, inset, level = hearing?.level ?: 0f)
+                    }
+                    TopBar(
+                        home = home,
+                        mood = mood,
+                        model = model,
+                        fast = fast,
+                        showMenuButton = showMenuButton,
+                        onMenu = onMenu,
+                        onModelChip = onModelChip,
+                        onNewChat = onNewChat,
+                        geminiLive = geminiLive,
+                        homeMode = homeMode,
+                        onHomeModeChange = { homeMode = it },
+                        modifier = Modifier.padding(top = inset),
+                    )
                 }
             }
 
@@ -413,46 +440,56 @@ private fun TopBar(
     onModelChip: () -> Unit,
     onNewChat: () -> Unit,
     geminiLive: Boolean,
+    homeMode: HomeMode = HomeMode.ORB,
+    onHomeModeChange: (HomeMode) -> Unit = {},
     modifier: Modifier = Modifier,
 ) {
     val c = pu
     var menu by remember { mutableStateOf(false) }
     var live by remember { mutableStateOf(false) }
-    // A flat bar: past conversations, the agent and its model in the middle, the rest behind "⋯".
+    // A flat bar: past conversations, [Orb | Chat] switcher on home (or model chip in chat), and the rest behind "⋯".
     Box(modifier.fillMaxWidth().height(BAR_HEIGHT).padding(horizontal = 8.dp)) {
         if (showMenuButton) IconBtn(PuIcons.History, tr("Conversations", "대화 목록"), onMenu, Modifier.align(Alignment.CenterStart))
-        // While the chat is empty the large agent stands below with the model under it.
-        val drop by animateDpAsState(if (home) 4.dp else 0.dp, spring(dampingRatio = 0.8f, stiffness = 260f), label = "modelDrop")
-        val face by animateFloatAsState(if (home) 0f else 1f, tween(220), label = "barFace")
-        Row(
-            Modifier
-                .align(Alignment.Center)
-                .padding(horizontal = 56.dp)
-                .offset(y = drop)
-                .heightIn(min = 44.dp)
-                .clip(RoundedCornerShape(22.dp))
-                .clickable(role = Role.Button, onClick = onModelChip)
-                .semantics {
-                    contentDescription = if (model.isBlank()) tr("No AI connected. Connect one", "연결된 AI 없음. 연결하기")
-                    else tr("Model: ${modelDisplayName(model)}${if (fast) ", $FAST_MODE_LABEL" else ""}. Change", "모델: ${modelDisplayName(model)}${if (fast) ", $FAST_MODE_LABEL" else ""}. 바꾸기")
-                }
-                .padding(horizontal = 10.dp),
-            verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(7.dp),
-        ) {
-            if (face > 0f) Box(Modifier.graphicsLayer { alpha = face }) { Buddy(28.dp, mood = mood) }
-            Text(
-                // Blank: nothing is connected yet, and the sheet it opens is the connect flow.
-                if (model.isBlank()) tr("Connect an AI", "AI 연결하기") else modelChipName(model),
-                fontSize = 17.sp,
-                lineHeight = 22.sp,
-                fontWeight = FontWeight.Bold,
-                color = c.text,
-                maxLines = 1,
-                overflow = TextOverflow.Ellipsis,
-                modifier = Modifier.weight(1f, fill = false),
+        if (home) {
+            HomeModePill(
+                selected = homeMode,
+                onSelect = onHomeModeChange,
+                modifier = Modifier.align(Alignment.Center),
             )
-            Icon(PuIcons.ChevronDown, null, tint = c.textSub, modifier = Modifier.size(14.dp))
+        } else {
+            // While the chat is empty the large agent stands below with the model under it.
+            val drop by animateDpAsState(0.dp, spring(dampingRatio = 0.8f, stiffness = 260f), label = "modelDrop")
+            val face by animateFloatAsState(1f, tween(220), label = "barFace")
+            Row(
+                Modifier
+                    .align(Alignment.Center)
+                    .padding(horizontal = 56.dp)
+                    .offset(y = drop)
+                    .heightIn(min = 44.dp)
+                    .clip(RoundedCornerShape(22.dp))
+                    .clickable(role = Role.Button, onClick = onModelChip)
+                    .semantics {
+                        contentDescription = if (model.isBlank()) tr("No AI connected. Connect one", "연결된 AI 없음. 연결하기")
+                        else tr("Model: ${modelDisplayName(model)}${if (fast) ", $FAST_MODE_LABEL" else ""}. Change", "모델: ${modelDisplayName(model)}${if (fast) ", $FAST_MODE_LABEL" else ""}. 바꾸기")
+                    }
+                    .padding(horizontal = 10.dp),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(7.dp),
+            ) {
+                if (face > 0f) Box(Modifier.graphicsLayer { alpha = face }) { Buddy(28.dp, mood = mood) }
+                Text(
+                    // Blank: nothing is connected yet, and the sheet it opens is the connect flow.
+                    if (model.isBlank()) tr("Connect an AI", "AI 연결하기") else modelChipName(model),
+                    fontSize = 17.sp,
+                    lineHeight = 22.sp,
+                    fontWeight = FontWeight.Bold,
+                    color = c.text,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                    modifier = Modifier.weight(1f, fill = false),
+                )
+                Icon(PuIcons.ChevronDown, null, tint = c.textSub, modifier = Modifier.size(14.dp))
+            }
         }
         // The menu holds only the experimental Gemini Live, so it is there only when that is turned on.
         if (geminiLive) Box(Modifier.align(Alignment.CenterEnd)) {

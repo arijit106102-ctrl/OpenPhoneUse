@@ -170,8 +170,14 @@ class MainActivity : ComponentActivity() {
                 onDispose { }
             }
             PhoneUseTheme(dark, fontSize.scale) {
-                // Card state by card, above every layout: a card keeps its selection when the window changes layout.
-                AppRoot(theme, resumeTick, openRequest, screenRequest, { screenRequest = null }) { openRequest = null }
+                var showSplash by rememberSaveable { mutableStateOf(true) }
+                Box(Modifier.fillMaxSize()) {
+                    // Card state by card, above every layout: a card keeps its selection when the window changes layout.
+                    AppRoot(theme, resumeTick, openRequest, screenRequest, { screenRequest = null }) { openRequest = null }
+                    if (showSplash) {
+                        com.phoneuse.ui.theme.KairoSplashScreen(onFinished = { showSplash = false })
+                    }
+                }
             }
         }
     }
