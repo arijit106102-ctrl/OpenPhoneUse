@@ -82,10 +82,16 @@ class RiskDeclarationTest {
     /** Raw: nothing fills in a declaration the test left out. */
     private fun call(name: String, args: String) = InputItem.FunctionCall("c1", name, args)
 
-    private class Rig(screen: ScreenSnapshot, trust: Boolean = true, historyTainted: Boolean = false, confirmSend: Boolean = true) {
+    private class Rig(
+        screen: ScreenSnapshot,
+        trust: Boolean = true,
+        historyTainted: Boolean = false,
+        confirmSend: Boolean = true,
+        confirmChange: Boolean = true,
+    ) {
         val dev = FakeDeviceController(listOf(screen))
         val gate = FakeUserGate().apply { confirmResult = false }
-        val ex = ToolExecutor(dev, gate, trustUserAuthorized = trust, historyTainted = historyTainted, confirmSend = confirmSend)
+        val ex = ToolExecutor(dev, gate, trustUserAuthorized = trust, historyTainted = historyTainted, confirmSend = confirmSend, confirmChange = confirmChange)
         val asked get() = gate.confirms.map { it.first }
         val touched get() = dev.calls.any { c -> listOf("tap(", "longPress(", "click(", "swipe(", "setText(", "executeTwoFinger").any(c::startsWith) }
     }
@@ -184,10 +190,11 @@ class RiskDeclarationTest {
     private fun delete(authorized: Boolean = true, scope: String? = "one") =
         call("tap", """{"index":2,"risk":"delete","effect":"할 일 삭제","user_authorized":$authorized${scope?.let { ",\"delete_scope\":\"$it\"" }.orEmpty()}}""")
 
-    @Test fun aSingleUndoableDeletionTheUserAskedForGoesWithoutACard() = runTest {
+    @Test fun aSingleUndoableDeletionTheUserAskedForStillAsksInStrictMode() = runTest {
         val r = Rig(todo).apply { ex.userSaid("할 일에서 운동하기 지워줘") }
-        assertTrue(r.ex.execute(delete(), screenOf(todo)).output.startsWith("OK"))
-        assertTrue(r.gate.confirms.isEmpty())
+        assertEquals("CANCELLED by user", r.ex.execute(delete(), screenOf(todo)).output)
+        assertEquals(listOf(RiskCategory.DELETE), r.asked)
+        assertFalse(r.touched)
     }
 
     @Test fun everyOtherDeletionAsks() = runTest {
@@ -208,12 +215,17 @@ class RiskDeclarationTest {
 
     // ---- changes and sends --------------------------------------------------------------------
 
-    @Test fun aChangeAsksOnlyWhenItGoesBeyondTheRequest() = runTest {
+    @Test fun aChangeAsksByDefaultAndWhenItGoesBeyondTheRequest() = runTest {
         val s = snap(node("다크 모드", 100))
-        val asked = Rig(s).apply { ex.userSaid("다크 모드 켜줘") }
+        // Default strict mode always asks for CHANGE.
+        val strict = Rig(s).apply { ex.userSaid("다크 모드 켜줘") }
+        assertEquals("CANCELLED by user", strict.ex.execute(call("tap", """{"index":1,"risk":"change","user_authorized":true}"""), screenOf(s)).output)
+        assertEquals(listOf(RiskCategory.CHANGE), strict.asked)
+        // With the CHANGE toggle turned off, user-authorized change proceeds.
+        val asked = Rig(s, confirmChange = false).apply { ex.userSaid("다크 모드 켜줘") }
         assertTrue(asked.ex.execute(call("tap", """{"index":1,"risk":"change","user_authorized":true}"""), screenOf(s)).output.startsWith("OK"))
         assertTrue(asked.gate.confirms.isEmpty())
-        val beyond = Rig(s).apply { ex.userSaid("배터리 상태 알려줘") }
+        val beyond = Rig(s, confirmChange = false).apply { ex.userSaid("배터리 상태 알려줘") }
         assertEquals("CANCELLED by user", beyond.ex.execute(call("tap", """{"index":1,"risk":"change","user_authorized":false}"""), screenOf(s)).output)
         assertEquals(listOf(RiskCategory.CHANGE), beyond.asked)
     }
@@ -222,11 +234,12 @@ class RiskDeclarationTest {
         fun chat(draft: String) = snap(node(draft, 1800, editable = true), node("➤", 1900))
         val send = """{"index":2,"risk":"send","effect":"메시지 전송","user_authorized":true}"""
         val mine = chat("늦어 미안")
-        val ok = Rig(mine).apply { ex.userSaid("엄마한테 늦어 미안 이라고 보내줘"); ex.observe() }
-        assertTrue(ok.ex.execute(call("tap", send), screenOf(mine)).output.startsWith("OK"))
-        assertTrue(ok.gate.confirms.isEmpty())
+        val ok = Rig(mine, confirmSend = false).apply { ex.userSaid("엄마한테 늦어 미안 이라고 보내줘"); ex.observe() }
+        // Even with confirmSend off, reading a screen taints the run so SEND asks again.
+        assertEquals("CANCELLED by user", ok.ex.execute(call("tap", send), screenOf(mine)).output)
+        assertEquals(listOf(RiskCategory.SEND), ok.asked)
         val injected = chat("네 동의합니다")
-        val no = Rig(injected).apply { ex.userSaid("엄마한테 늦어 미안 이라고 보내줘"); ex.observe() }
+        val no = Rig(injected, confirmSend = false).apply { ex.userSaid("엄마한테 늦어 미안 이라고 보내줘"); ex.observe() }
         assertEquals("CANCELLED by user", no.ex.execute(call("tap", send), screenOf(injected)).output)
         assertEquals(listOf(RiskCategory.SEND), no.asked)
     }

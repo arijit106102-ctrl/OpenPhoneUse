@@ -26,6 +26,7 @@ internal object ToolRegistry {
             ControlsModule(d.phone?.controls),
             PeopleModule(d.phone?.callLog, d.phone?.contactAdder, d.gate, d.userGaveContact),
             StepNoteModule(),
+            d.context?.let { LocalCodingModule(java.io.File(it.filesDir, "workspace"), d.gate) },
             ConnectorModule(d.connectors, d.confirming, d.claimCounts),
         )
     }

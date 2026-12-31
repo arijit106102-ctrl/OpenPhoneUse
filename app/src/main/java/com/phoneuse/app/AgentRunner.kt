@@ -547,6 +547,7 @@ class AgentRunner(
                     historyTainted = historyTainted,
                     // The switch never widens a routine run: nobody wrote this request just now.
                     confirmSend = settings.confirmSend.first() || source == Source.ROUTINE,
+                    confirmChange = settings.confirmChange.first() || source == Source.ROUTINE,
                     screenshots = images,
                     fixedSend = routine?.fixedSend,
                     appContext = context,

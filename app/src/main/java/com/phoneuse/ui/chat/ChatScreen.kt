@@ -288,14 +288,18 @@ fun ChatScreen(
                     .padding(start = 16.dp, end = 16.dp, top = 6.dp, bottom = 10.dp),
                 verticalArrangement = Arrangement.spacedBy(10.dp),
             ) {
+                val confirmCard = card as? ChatCard.Confirm
+                if (confirmCard != null) {
+                    ConfirmPopupDialog(confirmCard, onAnswer = { id, text -> vm.answer(id, text) })
+                }
                 AnimatedVisibility(
-                    visible = card != null,
+                    visible = card != null && card !is ChatCard.Confirm,
                     enter = fadeIn(tween(180)) + slideInVertically(spring(dampingRatio = 0.8f, stiffness = 380f)) { it / 3 },
                     exit = fadeOut(tween(120)) + slideOutVertically { it / 4 },
                 ) {
                     // Keep showing the last card while it animates out.
                     var shown by remember { mutableStateOf<ChatCard?>(null) }
-                    card?.let { shown = it }
+                    (card?.takeIf { it !is ChatCard.Confirm })?.let { shown = it }
                     shown?.let { ChatCardView(it, onAnswer = { id, text -> vm.answer(id, text) }) }
                 }
                 if (pending.isNotEmpty() || attach.busy()) {

@@ -108,11 +108,11 @@ class ToolExecutor(
     /** make_routine; null leaves it out. */
     routines: RoutineAccess? = null,
     /**
-     * Settings "메시지 보내기 전 확인" (see [ConfirmPolicy]): false lets SEND and CHANGE go without a card. It applies
-     * only where the user wrote the request ([trustUserAuthorized]); send_sms, MONEY and SECURITY always ask, and
-     * DELETE asks unless the user asked for that single, undoable deletion (see [requiredConfirmation]).
+     * Settings "Confirm before sending (SEND)" and "Confirm before changes (CHANGE)": both default to true so
+     * MONEY, SECURITY, DELETE, SEND, and CHANGE all trigger the blocking confirmation popup.
      */
-    confirmSend: Boolean = true,
+    private val confirmSend: Boolean = true,
+    private val confirmChange: Boolean = true,
     /** Settings "모델에 보내는 화면 내용: 글자만": false keeps screenshots out of the run (the screen tree still goes). */
     private val screenshots: Boolean = true,
     /**
@@ -133,13 +133,16 @@ class ToolExecutor(
 ) {
     /**
      * The gate for every confirmation the setting may skip; send_sms keeps [gate] (it always asks). Decided at each
-     * confirmation: a card is skipped only while the switch is off, the user wrote the request, the history is clean
+     * confirmation: a popup is skipped only while the switch is off, the user wrote the request, the history is clean
      * and this run has not read third-party text so far (a screen, a notification, a mail). A routine run ignores the
-     * switch (its only skip is its own [fixedSend] match; the runner also passes confirmSend for every routine).
+     * switch (its only skip is its own [fixedSend] match; the runner also passes confirmSend/confirmChange true).
      */
-    private val confirming: UserGate = ConfirmPolicyGate(gate) {
-        confirmSend || !trustUserAuthorized || historyTainted || runThirdParty || fixedSend != null
-    }
+    private val confirming: UserGate = ConfirmPolicyGate(
+        inner = gate,
+        claimed = false,
+        confirmChange = { confirmChange || !trustUserAuthorized || historyTainted || runThirdParty || fixedSend != null },
+        confirmSend = { confirmSend || !trustUserAuthorized || historyTainted || runThirdParty || fixedSend != null },
+    )
     /** Third-party text entered this run itself (history aside). */
     @Volatile private var runThirdParty = false
 
@@ -1218,30 +1221,28 @@ class ToolExecutor(
     }
 
     /**
-     * The card this step needs, or null. The model's own declaration decides what the step is ([RiskDeclaration]); no
-     * word or package on the screen does, and a step without one just runs. Declared money, security, and permanent or
-     * bulk deletion ask. The rest ask unless the user asked for exactly that step, as far as the run may take the
-     * model's word for it.
+     * The confirmation popup this step needs, or null.
+     * - [RiskCategory.MONEY], [RiskCategory.SECURITY], and [RiskCategory.DELETE] always ask.
+     * - [RiskCategory.SEND] and [RiskCategory.CHANGE] ask by default (when [confirmSend]/[confirmChange] are on),
+     *   and when toggled off they still ask unless the user explicitly authorized the step.
      */
     private fun requiredConfirmation(
         tool: String, index: Int?, screen: CompressedScreen, args: JsonObject, typed: String? = null,
     ): Confirmation? {
         val declared = RiskDeclaration.parse(args)
         val category = declared.category ?: return null
-        val claimed = declared.requested && claimCounts() && tool !in TWO_FINGER_TOOLS
         val asks = when (category) {
-            RiskCategory.MONEY, RiskCategory.SECURITY -> true
-            RiskCategory.DELETE -> !(claimed && declared.singleUndoable)
-            RiskCategory.SEND -> tool in TWO_FINGER_TOOLS || !userAuthorized(args, screen, index.takeIf { typed != null }, typed)
-            // Also in a routine the user saved: a setting it was made to change is not a surprise.
-            RiskCategory.CHANGE -> !declared.requested || helperCall
+            RiskCategory.MONEY, RiskCategory.SECURITY, RiskCategory.DELETE -> true
+            RiskCategory.SEND -> confirmSend || !trustUserAuthorized || historyTainted || runThirdParty || fixedSend != null ||
+                tool in TWO_FINGER_TOOLS || !userAuthorized(args, screen, index.takeIf { typed != null }, typed)
+            RiskCategory.CHANGE -> confirmChange || !declared.requested || helperCall
         }
         return if (asks) Confirmation(category, cardControl(tool, index, screen, typed), declared.effect) else null
     }
 
     private suspend fun confirmOnScreen(before: CompressedScreen, category: RiskCategory, summary: String): Boolean {
         val session = device.interruptions()
-        if (!confirming.confirm(category, summary)) return false
+        if (!gate.confirm(category, summary)) return false
         if (device.interruptions() != session) throw ScreenInterruptedException()
         val now = requireVisible(readNow(), freshCapture = true)
         if (now.packageName != before.packageName) throw StaleTarget(now)

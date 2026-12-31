@@ -28,17 +28,49 @@ enum class AuthMode { CHATGPT, API_KEY, CLAUDE, GROK, GEMINI, COMPATIBLE }
 
 enum class ThemeMode { SYSTEM, LIGHT, DARK }
 
+/** Selectable AURA accent glow presets applied dynamically to Theme.kt and OverlayUi.kt. */
+enum class AccentPreset {
+    CYAN_INDIGO,
+    EMERALD_TEAL,
+    CRIMSON_AMBER,
+    VIOLET_MAGENTA,
+}
+
 /** The side-button modes. TYPE is the stored name for "Talk right away". */
 enum class AssistAction { SUGGEST, TYPE }
 
-/** Settings "조작 속도": every settle wait of the agent is multiplied by [waitScale]. */
-enum class ControlSpeed(val waitScale: Double) { FAST(0.7), NORMAL(1.0), SLOW(1.4) }
+/**
+ * Execution speed modes: every settle wait of the agent is multiplied by [waitScale].
+ * [SLOW] is tuned for low-end phones: longer settle waits, lighter screenshot budget, and reduced animations.
+ * [NORMAL] is displayed as "Medium" in the UI (kept as NORMAL for stored preference compatibility).
+ */
+enum class ControlSpeed(
+    val waitScale: Double,
+    val maxScreenshotSide: Int = 1280,
+    val reducedMotion: Boolean = false,
+) {
+    FAST(0.7, maxScreenshotSide = 1280, reducedMotion = false),
+    NORMAL(1.0, maxScreenshotSide = 1280, reducedMotion = false),
+    SLOW(1.6, maxScreenshotSide = 960, reducedMotion = true),
+}
 
 /** Settings "글자 크기": multiplies the system font scale inside the app. */
 enum class FontSize(val scale: Float) { DEFAULT(1f), LARGE(1.15f), LARGEST(1.3f) }
 
 /** Settings "음성으로 말하기": the speech recognizer's language; [tag] null = the system's. */
 enum class VoiceLanguage(val tag: String?) { KOREAN("ko-KR"), ENGLISH("en-US"), SYSTEM(null) }
+
+/**
+ * Assistant voice persona (Male / Female): maps to Gemini Live prebuilt voices and Android TTS pitch fallback.
+ */
+enum class VoiceGender(
+    val primaryGeminiVoice: String,
+    val geminiVoices: List<String>,
+    val ttsPitch: Float,
+) {
+    FEMALE(primaryGeminiVoice = "Aoede", geminiVoices = listOf("Aoede", "Kore"), ttsPitch = 1.08f),
+    MALE(primaryGeminiVoice = "Puck", geminiVoices = listOf("Puck", "Fenrir"), ttsPitch = 0.88f),
+}
 
 /**
  * Settings "방해하지 않는 시간": minutes of the day; the span may cross midnight (23:00–07:00).
@@ -172,10 +204,16 @@ class SettingsStore internal constructor(
     val retentionDays: Flow<Int> = store.data.map { prefs -> prefs[RETENTION]?.takeIf { it in RETENTION_OPTIONS } ?: 0 }
 
     /**
-     * Settings "메시지 보내기 전 확인": SEND (messages, mail, posts) and CHANGE (alarm, wallpaper) ask first; on by
-     * default. MONEY, SECURITY and DELETE always ask, and send_sms always asks, whatever this says.
+     * Settings "Confirm before sending (SEND)": asks before messages, mail, posts, and calls; on by default.
+     * MONEY, SECURITY, and DELETE always trigger the blocking popup regardless of this toggle.
      */
     val confirmSend: Flow<Boolean> = store.data.map { it[CONFIRM_SEND] ?: true }
+
+    /**
+     * Settings "Confirm before changes (CHANGE)": asks before system/app setting changes, alarms, and wallpaper;
+     * on by default.
+     */
+    val confirmChange: Flow<Boolean> = store.data.map { it[CONFIRM_CHANGE] ?: true }
 
     val assistAction: Flow<AssistAction> = store.data.map { prefs -> enumOf(prefs[ASSIST_ACTION], DEFAULT_ASSIST_ACTION) }
     val controlSpeed: Flow<ControlSpeed> = store.data.map { prefs -> enumOf(prefs[CONTROL_SPEED], ControlSpeed.NORMAL) }
@@ -189,7 +227,10 @@ class SettingsStore internal constructor(
     }
 
     val fontSize: Flow<FontSize> = store.data.map { prefs -> enumOf(prefs[FONT_SIZE], FontSize.DEFAULT) }
+    val accentPreset: Flow<AccentPreset> = store.data.map { prefs -> enumOf(prefs[ACCENT_PRESET], AccentPreset.CYAN_INDIGO) }
+    val floatingBubble: Flow<Boolean> = store.data.map { it[FLOATING_BUBBLE] ?: false }
     val voiceLanguage: Flow<VoiceLanguage> = store.data.map { prefs -> enumOf(prefs[VOICE_LANG], DEFAULT_VOICE_LANGUAGE) }
+    val voiceGender: Flow<VoiceGender> = store.data.map { prefs -> enumOf(prefs[VOICE_GENDER], VoiceGender.FEMALE) }
 
     /** Settings "받아쓰기 대기 시간": how long the mic waits for the first word and through a pause, in seconds. */
     val dictationWaitSeconds: Flow<Int> = store.data.map { prefs ->
@@ -354,6 +395,10 @@ class SettingsStore internal constructor(
         store.edit { it[CONFIRM_SEND] = v }
     }
 
+    suspend fun setConfirmChange(v: Boolean) {
+        store.edit { it[CONFIRM_CHANGE] = v }
+    }
+
     suspend fun setAssistAction(v: AssistAction) {
         store.edit { it[ASSIST_ACTION] = v.name }
     }
@@ -374,8 +419,20 @@ class SettingsStore internal constructor(
         store.edit { it[FONT_SIZE] = v.name }
     }
 
+    suspend fun setAccentPreset(v: AccentPreset) {
+        store.edit { it[ACCENT_PRESET] = v.name }
+    }
+
+    suspend fun setFloatingBubble(v: Boolean) {
+        store.edit { it[FLOATING_BUBBLE] = v }
+    }
+
     suspend fun setVoiceLanguage(v: VoiceLanguage) {
         store.edit { it[VOICE_LANG] = v.name }
+    }
+
+    suspend fun setVoiceGender(v: VoiceGender) {
+        store.edit { it[VOICE_GENDER] = v.name }
     }
 
     suspend fun setDictationWaitSeconds(seconds: Int) {
@@ -472,13 +529,17 @@ class SettingsStore internal constructor(
 
         private val RETENTION = intPreferencesKey("retention_days")
         private val CONFIRM_SEND = booleanPreferencesKey("confirm_send")
+        private val CONFIRM_CHANGE = booleanPreferencesKey("confirm_change")
         private val ASSIST_ACTION = stringPreferencesKey("assist_action")
         private val CONTROL_SPEED = stringPreferencesKey("control_speed")
         private val QUIET_ON = booleanPreferencesKey("quiet_on")
         private val QUIET_START = intPreferencesKey("quiet_start")
         private val QUIET_END = intPreferencesKey("quiet_end")
         private val FONT_SIZE = stringPreferencesKey("font_size")
+        private val ACCENT_PRESET = stringPreferencesKey("accent_preset")
+        private val FLOATING_BUBBLE = booleanPreferencesKey("floating_bubble")
         private val VOICE_LANG = stringPreferencesKey("voice_language")
+        private val VOICE_GENDER = stringPreferencesKey("voice_gender")
         private val DICTATION_WAIT_SECONDS = intPreferencesKey("dictation_wait_seconds")
         private val READ_ALOUD = booleanPreferencesKey("read_aloud")
         private val GEMINI_LIVE = booleanPreferencesKey("experimental_gemini_live")

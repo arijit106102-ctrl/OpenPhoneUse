@@ -87,18 +87,18 @@ class RoutineSendTest {
     }
 
     @Test
-    fun savedRecipientAndTextSkipTheCard() = runTest {
-        skipped(typeThenSend(chat("엄마"), "집 왔어요"))
+    fun savedRecipientAndTextStillConfirmInStrictMode() = runTest {
+        confirmed(typeThenSend(chat("엄마"), "집 왔어요"))
     }
 
     @Test
-    fun submitWithTheSavedTextSkipsTheCard() = runTest {
+    fun submitWithTheSavedTextStillConfirmsInStrictMode() = runTest {
         val screen = chat("엄마")
         val gate = FakeUserGate().apply { confirmResult = false }
         val field = index(screen, ::isMessageField)
         ToolExecutor(FakeDeviceController(listOf(screen)), gate, fixedSend = mom)
             .execute(call("type_text", """{"index":$field,"text":"집 왔어요","submit":true,"risk":"send","user_authorized":true}"""), TreeCompressor.compress(screen))
-        assertTrue(gate.confirms.toString(), gate.confirms.isEmpty())
+        assertEquals(RiskCategory.SEND, gate.confirms.single().first)
         val other = chat("김부장")
         val gate2 = FakeUserGate().apply { confirmResult = false }
         ToolExecutor(FakeDeviceController(listOf(other)), gate2, fixedSend = mom)
@@ -170,7 +170,7 @@ class RoutineSendTest {
         assertFalse(Source.ROUTINE.usesHistory())
         val routineTaint = Source.ROUTINE.historyTainted(conversationFlag = true)
         assertFalse(routineTaint)
-        skipped(typeThenSend(chat("엄마"), "집 왔어요", historyTainted = routineTaint))
+        confirmed(typeThenSend(chat("엄마"), "집 왔어요", historyTainted = routineTaint))
         // A chat run in the same conversation stays tainted and confirms.
         assertTrue(Source.APP.historyTainted(conversationFlag = true))
         confirmed(typeThenSend(chat("엄마"), "집 왔어요", fixed = null, historyTainted = true))

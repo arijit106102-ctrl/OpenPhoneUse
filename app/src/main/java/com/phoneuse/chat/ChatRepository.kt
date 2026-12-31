@@ -59,6 +59,7 @@ interface ChatRepository {
     ): Long
 
     suspend fun rename(conversationId: Long, title: String)
+    suspend fun setPinned(conversationId: Long, pinned: Boolean) {}
     /** Removes the conversation together with all of its messages and their attachment files. */
     suspend fun delete(conversationId: Long)
 

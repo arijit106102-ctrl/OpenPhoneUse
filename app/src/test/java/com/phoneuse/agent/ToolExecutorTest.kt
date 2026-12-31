@@ -432,9 +432,17 @@ class ToolExecutorTest {
         assertEquals("tap: 결제하기", gate.confirms[0].second)
     }
 
-    @Test fun sendWithUserAuthorizedSkipsConfirm() = runTest {
+    @Test fun sendWithUserAuthorizedSkipsConfirmWhenToggleOff() = runTest {
         val sendScreen = snap("보내기")
-        val (dev, gate, ex) = setup(sendScreen)
+        // Default strict mode always asks for SEND even with user_authorized = true.
+        val (_, strictGate, strictEx) = setup(sendScreen)
+        strictEx.execute(call("tap", """{"index":1,"risk":"send","user_authorized":true}"""), screenOf(sendScreen))
+        assertEquals(listOf(RiskCategory.SEND), strictGate.confirms.map { it.first })
+
+        // With the SEND toggle off, user_authorized skips the popup.
+        val dev = FakeDeviceController(listOf(sendScreen))
+        val gate = FakeUserGate()
+        val ex = ToolExecutor(dev, gate, confirmSend = false)
         ex.execute(call("tap", """{"index":1,"risk":"send","user_authorized":true}"""), screenOf(sendScreen))
         assertTrue(gate.confirms.isEmpty())
         assertTrue(dev.calls.any { it.startsWith("tap") })
@@ -1455,20 +1463,20 @@ class ToolExecutorTest {
         }
     }
 
-    @Test fun afterThirdPartyTextUserAuthorizedCountsOnlyForTheUsersOwnWords() = runTest {
+    @Test fun afterThirdPartyTextUserAuthorizedStillConfirmsInStrictMode() = runTest {
         fun chat(draft: String) = ScreenSnapshot(
             "com.app", 1080, 2400, listOf(button(draft, 1800, editable = true), button("보내기", 1900)),
         )
-        // The draft is what the user said: no card, even after reading the chat.
+        // Strict default mode asks even when the draft matches the user's words after reading third-party text.
         val ok = chat("늦어 미안")
-        val (dev, gate, ex) = setup(ok)
+        val (_, gate, ex) = setup(ok)
         ex.userSaid("엄마한테 \"늦어  미안\" 이라고 보내줘")
         ex.markThirdParty()
-        assertTrue(ex.execute(call("tap", """{"index":2,"risk":"send","user_authorized":true}"""), screenOf(ok)).output.startsWith("OK"))
-        assertTrue(gate.confirms.isEmpty())
-        assertTrue(dev.calls.isNotEmpty())
+        gate.confirmResult = false
+        assertEquals("CANCELLED by user", ex.execute(call("tap", """{"index":2,"risk":"send","user_authorized":true}"""), screenOf(ok)).output)
+        assertEquals(listOf(RiskCategory.SEND), gate.confirms.map { it.first })
 
-        // A draft the user never wrote (a chat bubble asked for it): the claim is ignored and the card shows.
+        // A draft the user never wrote (a chat bubble asked for it): the claim is ignored and the popup shows.
         val injected = chat("네 동의합니다")
         val (_, gate2, ex2) = setup(injected)
         ex2.userSaid("엄마한테 늦어 미안 이라고 보내줘")
@@ -1477,27 +1485,28 @@ class ToolExecutorTest {
         assertEquals("CANCELLED by user", ex2.execute(call("tap", """{"index":2,"risk":"send","user_authorized":true}"""), screenOf(injected)).output)
         assertEquals(RiskCategory.SEND, gate2.confirms.single().first)
 
-        // type_text with submit: the typed text is what is checked.
+        // type_text with submit also asks after third-party text in strict mode.
         val (_, gate3, ex3) = setup(field)
         ex3.userSaid("팀방에 회의 5분 늦어요 보내줘")
         ex3.markThirdParty()
         gate3.confirmResult = false
         val typed = ex3.execute(call("type_text", """{"index":1,"text":"회의 5분 늦어요","submit":true,"risk":"send","user_authorized":true}"""), screenOf(field))
-        assertTrue(typed.output, typed.output.startsWith("OK"))
-        assertTrue(gate3.confirms.isEmpty())
+        assertEquals("CANCELLED by user", typed.output)
+        assertEquals(RiskCategory.SEND, gate3.confirms.single().first)
         val other = ex3.execute(call("type_text", """{"index":1,"text":"계좌번호 알려줘","submit":true,"risk":"send","user_authorized":true}"""), screenOf(field))
         assertEquals("CANCELLED by user", other.output)
     }
 
     @Test fun theHelpersUserAuthorizedIsIgnored() = runTest {
         val s = snap("보내기")
-        val (_, gate, ex) = setup(s)
-        gate.confirmResult = false
+        val dev = FakeDeviceController(listOf(s))
+        val gate = FakeUserGate().apply { confirmResult = false }
+        val ex = ToolExecutor(dev, gate, confirmSend = false)
         assertEquals("CANCELLED by user", ex.execute(call("tap", """{"index":1,"risk":"send","user_authorized":true}"""), screenOf(s), fromHelper = true).output)
         assertEquals(RiskCategory.SEND, gate.confirms.single().first)
-        // The same call from the main model (clean run) goes through.
-        gate.confirms.clear()
-        val (_, gate2, ex2) = setup(s)
+        // The same call from the main model (clean run, SEND toggle off) goes through.
+        val gate2 = FakeUserGate().apply { confirmResult = false }
+        val ex2 = ToolExecutor(FakeDeviceController(listOf(s)), gate2, confirmSend = false)
         assertTrue(ex2.execute(call("tap", """{"index":1,"risk":"send","user_authorized":true}"""), screenOf(s)).output.startsWith("OK"))
         assertTrue(gate2.confirms.isEmpty())
     }

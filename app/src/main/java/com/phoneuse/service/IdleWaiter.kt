@@ -67,6 +67,12 @@ data class SettlePolicy(
 object SettleSpeed {
     @Volatile
     var scale: Double = 1.0
+
+    @Volatile
+    var reducedMotion: Boolean = false
+
+    @Volatile
+    var maxScreenshotSide: Int = 1280
 }
 
 /**

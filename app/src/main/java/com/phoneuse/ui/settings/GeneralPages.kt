@@ -26,6 +26,20 @@ import androidx.compose.ui.unit.sp
 import com.phoneuse.BuildConfig
 import com.phoneuse.agent.AnswerLength
 import com.phoneuse.agent.Personalization
+import androidx.compose.foundation.background
+import androidx.compose.foundation.border
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.text.font.FontWeight
+import com.phoneuse.app.AccentPreset
 import com.phoneuse.app.ControlSpeed
 import com.phoneuse.app.FontSize
 import com.phoneuse.app.QuietHours
@@ -38,6 +52,7 @@ import com.phoneuse.ui.theme.MonoStyle
 import com.phoneuse.ui.theme.PuDialog
 import com.phoneuse.ui.theme.PuIcons
 import com.phoneuse.ui.theme.Segmented
+import com.phoneuse.ui.theme.glowGradient
 import com.phoneuse.ui.theme.pu
 import kotlinx.coroutines.launch
 
@@ -69,28 +84,40 @@ internal fun PersonalPage(settings: SettingsStore, memory: MemorySettings, onBac
 internal fun PhoneControlPage(settings: SettingsStore, onBack: () -> Unit, modifier: Modifier = Modifier) {
     val scope = rememberCoroutineScope()
     val confirmSend by settings.confirmSend.collectAsState(true)
+    val confirmChange by settings.confirmChange.collectAsState(true)
     val assistAction by settings.assistAction.collectAsState(SettingsStore.DEFAULT_ASSIST_ACTION)
     val speed by settings.controlSpeed.collectAsState(ControlSpeed.NORMAL)
+    val floatingBubble by settings.floatingBubble.collectAsState(false)
     var choice by remember { mutableStateOf<Choice?>(null) }
     SettingsPage(tr("Phone control", "폰 조작"), onBack, modifier) {
         Section(tr("Always protected", "항상 보호"))
         Group {
-            // Money, security and deletion are the user's always-confirm scope.
-            LockRow(PuIcons.Card, tr("Confirm before payments and transfers", "결제 · 송금 전 확인"), first = true, anchor = "control.locks")
-            LockRow(PuIcons.Lock, tr("You enter passwords yourself", "비밀번호 입력은 직접"))
-            LockRow(PuIcons.Trash, tr("Confirm before deleting", "삭제 전 확인"))
+            // Money, security and deletion strictly always show the blocking confirmation popup.
+            LockRow(PuIcons.Card, tr("Confirm before payments and transfers (MONEY)", "결제 · 송금 전 확인 (MONEY)"), first = true, anchor = "control.locks")
+            LockRow(PuIcons.Lock, tr("Confirm before passwords and security (SECURITY)", "비밀번호 · 보안 전 확인 (SECURITY)"))
+            LockRow(PuIcons.Trash, tr("Confirm before deleting (DELETE)", "삭제 전 확인 (DELETE)"))
         }
         Section(tr("Asks first", "먼저 물어보기"))
         Group {
             SwitchRow(
-                PuIcons.Plane, tr("Confirm before sending messages", "메시지 보내기 전 확인"),
-                tr("Asks before sending messages or mail, calling, posting, or changing alarms and wallpaper. A call, alarm or timer you asked for yourself, or a text you dictated word for word, goes ahead without asking. Off: still confirms in tasks that read SMS or outside content", "메시지·메일·전화·게시, 알람·배경화면을 바꾸기 전에 물어봐요. 직접 요청한 전화·알람·타이머와 내용까지 그대로 불러 준 문자는 묻지 않고 진행해요. 꺼도 문자(SMS)나 외부 내용을 읽은 작업에서는 확인해요"),
+                PuIcons.Plane, tr("Confirm before sending (SEND)", "메시지 보내기 전 확인 (SEND)"),
+                tr("Shows the blocking popup before sending messages, mail, calling, or posting. On by default. Off: still confirms in tasks that read SMS or outside content", "메시지·메일·전화·게시 전에 차단 확인 팝업을 띄워요. 기본값은 켜짐이며, 꺼도 문자(SMS)나 외부 내용을 읽은 작업에서는 확인해요"),
                 confirmSend, first = true, anchor = "control.confirmSend",
             ) { v -> scope.launch { settings.setConfirmSend(v) } }
+            SwitchRow(
+                PuIcons.Gear, tr("Confirm before changes (CHANGE)", "설정 · 상태 변경 전 확인 (CHANGE)"),
+                tr("Shows the blocking popup before changing alarms, wallpaper, or device/app settings. On by default.", "알람·배경화면·기기 및 앱 설정을 바꾸기 전에 차단 확인 팝업을 띄워요. 기본값은 켜짐이에요."),
+                confirmChange, anchor = "control.confirmChange",
+            ) { v -> scope.launch { settings.setConfirmChange(v) } }
         }
         Section(tr("Control", "조작"))
         Group {
-            NavRow(PuIcons.Bolt, tr("Control speed", "조작 속도"), label(SPEED_LABELS, speed), onClick = { choice = Choice.SPEED }, first = true, anchor = "control.speed")
+            NavRow(PuIcons.Bolt, tr("Execution speed", "조작 속도"), label(SPEED_LABELS, speed), onClick = { choice = Choice.SPEED }, first = true, anchor = "control.speed")
+            SwitchRow(
+                PuIcons.Chat, tr("Floating Buddy bubble", "플로팅 버디 버블"),
+                tr("Keeps a draggable Buddy bubble over other apps with quick voice, text prompt, speed toggle, and stop controls.", "다른 앱 위에 드래그 가능한 버디 버블을 띄워 음성·텍스트·속도 전환·중지를 빠르게 써요."),
+                floatingBubble, anchor = "control.floatingBubble",
+            ) { v -> scope.launch { settings.setFloatingBubble(v) } }
             NavRow(PuIcons.Phone, tr("Press and hold side button", "측면 버튼 길게 누르기"), label(ASSIST_LABELS, assistAction), onClick = { choice = Choice.ASSIST }, anchor = "control.assist")
         }
     }
@@ -100,8 +127,8 @@ internal fun PhoneControlPage(settings: SettingsStore, onBack: () -> Unit, modif
             note = tr("‘Ideas for this screen’ sends the screen to a light model, which suggests things to do. Nothing happens before you press.", "‘이 화면으로 할 일’은 지금 화면을 가벼운 모델에 보내 할 만한 일을 골라 줘요. 누르기 전에는 아무것도 하지 않아요."),
         ) { v -> scope.launch { settings.setAssistAction(v) } }
         Choice.SPEED -> ChoiceDialog(
-            tr("Control speed", "조작 속도"), SPEED_LABELS, speed, { choice = null },
-            note = tr("How long it waits for the screen to change. If it keeps mis-tapping on a slow phone or app, try ‘Slow’.", "화면이 바뀌기를 기다리는 시간이에요. 느린 폰이나 앱에서 자꾸 헛누르면 ‘천천히’로 바꿔 보세요."),
+            tr("Execution speed", "조작 속도"), SPEED_LABELS, speed, { choice = null },
+            note = tr("Fast: shorter wait caps. Medium: balanced default. Slow (Low-end): longer settle waits, lighter screenshots, and reduced animations for budget phones.", "빠르게: 짧은 대기 시간. 보통: 균형 잡힌 기본값. 천천히 (저사양): 더 긴 화면 안정 대기, 가벼운 스크린샷, 애니메이션 축소."),
         ) { v -> scope.launch { settings.setControlSpeed(v) } }
         else -> Unit
     }
@@ -136,18 +163,27 @@ internal fun NotificationsPage(settings: SettingsStore, resumeTick: Int, onBack:
 internal fun VoicePage(settings: SettingsStore, onBack: () -> Unit, modifier: Modifier = Modifier) {
     val scope = rememberCoroutineScope()
     val voice by settings.voiceLanguage.collectAsState(SettingsStore.DEFAULT_VOICE_LANGUAGE)
+    val voiceGender by settings.voiceGender.collectAsState(com.phoneuse.app.VoiceGender.FEMALE)
     val dictationWait by settings.dictationWaitSeconds.collectAsState(SettingsStore.DEFAULT_DICTATION_WAIT_SECONDS)
     val readAloud by settings.readAloud.collectAsState(false)
     var choice by remember { mutableStateOf<Choice?>(null) }
+    val genderOptions = listOf(
+        com.phoneuse.app.VoiceGender.FEMALE to tr("Female (Aoede / Kore)", "여성 (Aoede / Kore)"),
+        com.phoneuse.app.VoiceGender.MALE to tr("Male (Puck / Fenrir)", "남성 (Puck / Fenrir)"),
+    )
     SettingsPage(tr("Voice", "음성"), onBack, modifier) {
         Section(tr("Speaking to it", "말로 부탁하기"))
         Group {
             NavRow(PuIcons.Mic, tr("Speak by voice", "음성으로 말하기"), label(VOICE_LABELS, voice), onClick = { choice = Choice.VOICE }, first = true, anchor = "voice.language")
             NavRow(PuIcons.Clock, tr("Dictation wait time", "받아쓰기 대기 시간"), label(DICTATION_WAIT_LABELS, dictationWait), onClick = { choice = Choice.DICTATION_WAIT }, anchor = "voice.wait")
         }
+        Section(tr("Assistant voice persona", "어시스턴트 목소리"))
+        AnchoredSegment("voice.gender") {
+            Segmented(genderOptions, voiceGender, { scope.launch { settings.setVoiceGender(it) } })
+        }
         Section(tr("It speaks", "읽어 주기"))
         Group {
-            SwitchRow(PuIcons.Chat, tr("Read answers aloud", "답 소리 내어 읽기"), tr("Reads the answer when a task finishes", "작업이 끝나면 답을 읽어 줘요"), readAloud, first = true, anchor = "voice.readAloud") { v -> scope.launch { settings.setReadAloud(v) } }
+            SwitchRow(PuIcons.Chat, tr("Read answers aloud", "답 소리 내어 읽기"), tr("Reads the answer when a task finishes (uses selected voice pitch & persona)", "작업이 끝나면 선택한 목소리 톤으로 답을 읽어 줘요"), readAloud, first = true, anchor = "voice.readAloud") { v -> scope.launch { settings.setReadAloud(v) } }
         }
     }
     when (choice) {
@@ -160,14 +196,71 @@ internal fun VoicePage(settings: SettingsStore, onBack: () -> Unit, modifier: Mo
     }
 }
 
-/** "화면 표시": theme and text size, each chosen right on the page. */
+/** "화면 표시": theme, accent glow preset, and text size, each chosen right on the page. */
 @Composable
 internal fun DisplayPage(settings: SettingsStore, theme: ThemeMode, onBack: () -> Unit, modifier: Modifier = Modifier) {
     val scope = rememberCoroutineScope()
     val fontSize by settings.fontSize.collectAsState(FontSize.DEFAULT)
+    val accent by settings.accentPreset.collectAsState(AccentPreset.CYAN_INDIGO)
     SettingsPage(tr("Display", "화면 표시"), onBack, modifier) {
         Section(tr("Theme", "테마"))
         AnchoredSegment("display.theme") { Segmented(THEME_OPTIONS, theme, { scope.launch { settings.setThemeMode(it) } }) }
+        Section(tr("Accent glow", "강조 글로우 색상"))
+        AnchoredSegment("display.accent") {
+            Column(
+                Modifier
+                    .fillMaxWidth()
+                    .clip(RoundedCornerShape(18.dp))
+                    .background(pu.surface)
+                    .border(1.dp, pu.line, RoundedCornerShape(18.dp))
+                    .padding(12.dp),
+                verticalArrangement = Arrangement.spacedBy(10.dp),
+            ) {
+                AccentPreset.entries.chunked(2).forEach { pair ->
+                    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                        pair.forEach { preset ->
+                            val selected = preset == accent
+                            val labelText = when (preset) {
+                                AccentPreset.CYAN_INDIGO -> tr("Cyan / Indigo", "시안 / 인디고")
+                                AccentPreset.EMERALD_TEAL -> tr("Emerald / Teal", "에메랄드 / 틸")
+                                AccentPreset.CRIMSON_AMBER -> tr("Crimson / Amber", "크림슨 / 앰버")
+                                AccentPreset.VIOLET_MAGENTA -> tr("Violet / Magenta", "바이올렛 / 마젠타")
+                            }
+                            Row(
+                                Modifier
+                                    .weight(1f)
+                                    .clip(RoundedCornerShape(14.dp))
+                                    .background(if (selected) pu.accentSoft else pu.bubble)
+                                    .border(
+                                        width = if (selected) 1.5.dp else 1.dp,
+                                        color = if (selected) pu.accent else pu.line,
+                                        shape = RoundedCornerShape(14.dp),
+                                    )
+                                    .clickable { scope.launch { settings.setAccentPreset(preset) } }
+                                    .padding(horizontal = 10.dp, vertical = 10.dp),
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                            ) {
+                                Box(
+                                    Modifier
+                                        .size(22.dp)
+                                        .clip(CircleShape)
+                                        .background(Brush.linearGradient(preset.glowGradient()))
+                                        .border(1.dp, pu.bg.copy(alpha = 0.6f), CircleShape),
+                                )
+                                Text(
+                                    labelText,
+                                    fontSize = 12.5.sp,
+                                    fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Normal,
+                                    color = if (selected) pu.accentText else pu.text,
+                                    maxLines = 1,
+                                )
+                            }
+                        }
+                    }
+                }
+            }
+        }
         Section(tr("Text size", "글자 크기"))
         AnchoredSegment("display.font") { Segmented(FONT_LABELS, fontSize, { scope.launch { settings.setFontSize(it) } }) }
     }

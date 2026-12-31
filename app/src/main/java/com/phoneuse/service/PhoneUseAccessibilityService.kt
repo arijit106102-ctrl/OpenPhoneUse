@@ -44,6 +44,8 @@ class PhoneUseAccessibilityService : AccessibilityService() {
     var overlay: OverlayManager? = null
         private set
 
+    private var floatingBubble: com.phoneuse.overlay.FloatingBubbleController? = null
+
     /** The controller shared by everything in the process; it routes gestures/screenshots through [overlay]. */
     val controller = AccessibilityDeviceController(this)
 
@@ -52,6 +54,14 @@ class PhoneUseAccessibilityService : AccessibilityService() {
         instance = this
         _connected.value = true
         rebuildOverlay()
+        floatingBubble?.destroy()
+        val bubble = com.phoneuse.overlay.FloatingBubbleController(this, scope)
+        floatingBubble = bubble
+        scope.launch {
+            runCatching { com.phoneuse.app.AppGraph.settings.floatingBubble }.getOrNull()?.collect { enabled ->
+                if (enabled) bubble.show() else bubble.hide()
+            }
+        }
         debugReceiver?.let { runCatching { unregisterReceiver(it) } }
         debugReceiver = null
         if (BuildConfig.DEBUG) registerDebugReceiver()
@@ -151,6 +161,8 @@ class PhoneUseAccessibilityService : AccessibilityService() {
     }
 
     private fun clear() {
+        floatingBubble?.destroy()
+        floatingBubble = null
         overlay?.destroy()
         overlay = null
         controller.overlay = null

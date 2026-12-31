@@ -199,6 +199,8 @@ fun SettingsScreen(
             )
             // No provider: "AI 연결하기", the connect flow from its first step.
             SettingsDest.PROVIDER -> ProviderPage(provider, settings, http, account, onAccountChanged, back, modifier)
+            SettingsDest.OFFLINE_MODELS -> OfflineModelsPage(settings, http, onAccountChanged, back, modifier)
+            SettingsDest.SKILLS_MCP -> SkillsAndMcpPage(onOpenConnectors, connectorsSummary, back, modifier)
             SettingsDest.PERMISSIONS -> PermissionsPage(settings, http, resumeTick, onAccountChanged, back, modifier)
             SettingsDest.PRIVACY -> PrivacyPage(
                 settings, onOpenExport = { go(SettingsDest.EXPORT, null) }, onOpenPermissions = { go(SettingsDest.PERMISSIONS, null) },
@@ -263,11 +265,17 @@ private fun MainPage(
                 val modelLine = if (account.ready) providerShort(account.mode) + " · " + modelDisplayName(model) else tr("Not connected", "연결 필요")
                 NavRow(PuIcons.Cube, tr("AI models", "AI 모델"), modelLine, onClick = { go(SettingsDest.MODELS, null) }, first = true,
                     dot = if (account.ready) null else c.accentText, anchor = "models")
+                NavRow(PuIcons.File, tr("Offline models", "오프라인 모델"), tr("GGUF", "GGUF"),
+                    sub = tr("Download compact models for local inference", "경량 GGUF 모델 다운로드 및 로컬 연결"),
+                    onClick = { go(SettingsDest.OFFLINE_MODELS, null) }, anchor = "models.offline")
             }
 
             Section(tr("Connections", "연결"))
             Group {
                 NavRow(PuIcons.Plug, tr("Connectors", "커넥터"), null, sub = connectorsSummary.ifEmpty { tr("Google, Notion, MCP servers", "Google, Notion, MCP 서버") }, onClick = { go(SettingsDest.CONNECTORS_BOARD, null) }, first = true)
+                NavRow(PuIcons.Gear, tr("MCP & custom skills", "MCP 및 커스텀 스킬"), null,
+                    sub = tr("Create reusable prompt skills & manage MCP servers", "커스텀 스킬과 MCP 서버 관리"),
+                    onClick = { go(SettingsDest.SKILLS_MCP, null) }, anchor = "skills.mcp")
                 NavRow(null, "Skydive", null, sub = tr("Floats over other apps, by voice or typing", "다른 앱 위에 띄워 말이나 글로 쓰기"), onClick = { go(SettingsDest.SKYDIVE_SHEET, null) })
             }
 

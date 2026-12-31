@@ -26,9 +26,19 @@ class SqliteChatRepository(private val helper: ChatDb, private val attachmentsDi
 
     override fun conversations(): Flow<List<Conversation>> = version.map {
         helper.readableDatabase.query(
-            "conversations", arrayOf("id", "title", "updated_at"), null, null, null, null, "updated_at DESC, id DESC",
+            "conversations",
+            arrayOf("id", "title", "updated_at", "pinned"),
+            null,
+            null,
+            null,
+            null,
+            "pinned DESC, updated_at DESC, id DESC",
         ).use { c ->
-            buildList { while (c.moveToNext()) add(Conversation(c.getLong(0), c.getString(1), c.getLong(2))) }
+            buildList {
+                while (c.moveToNext()) {
+                    add(Conversation(c.getLong(0), c.getString(1), c.getLong(2), pinned = c.getInt(3) != 0))
+                }
+            }
         }
     }.flowOn(Dispatchers.IO)
 
@@ -172,6 +182,17 @@ class SqliteChatRepository(private val helper: ChatDb, private val attachmentsDi
     override suspend fun rename(conversationId: Long, title: String) {
         write { db ->
             db.update("conversations", ContentValues().apply { put("title", title) }, "id = ?", arrayOf(conversationId.toString()))
+        }
+    }
+
+    override suspend fun setPinned(conversationId: Long, pinned: Boolean) {
+        write { db ->
+            db.update(
+                "conversations",
+                ContentValues().apply { put("pinned", if (pinned) 1 else 0) },
+                "id = ?",
+                arrayOf(conversationId.toString()),
+            )
         }
     }
 

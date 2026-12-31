@@ -4,7 +4,7 @@ import com.phoneuse.i18n.tr
 
 /** Where a setting lives: one of the settings pages, or a board of its own outside them. */
 enum class SettingsDest(val external: Boolean = false) {
-    MAIN, MODELS, PROVIDER, PERMISSIONS, PRIVACY, EXPORT, PHONE_CONTROL, PERSONAL, NOTIFICATIONS, VOICE, DISPLAY, ADVANCED, ABOUT, LICENSES,
+    MAIN, MODELS, PROVIDER, OFFLINE_MODELS, SKILLS_MCP, PERMISSIONS, PRIVACY, EXPORT, PHONE_CONTROL, PERSONAL, NOTIFICATIONS, VOICE, DISPLAY, ADVANCED, ABOUT, LICENSES,
     MEMORY_BOARD(true), CONNECTORS_BOARD(true), USAGE_BOARD(true), SKYDIVE_SHEET(true),
 }
 
@@ -12,6 +12,8 @@ enum class SettingsDest(val external: Boolean = false) {
 fun SettingsDest.title(): String = when (this) {
     SettingsDest.MAIN -> tr("Me", "나")
     SettingsDest.MODELS, SettingsDest.PROVIDER -> tr("AI models", "AI 모델")
+    SettingsDest.OFFLINE_MODELS -> tr("Offline models", "오프라인 모델")
+    SettingsDest.SKILLS_MCP -> tr("MCP & custom skills", "MCP 및 커스텀 스킬")
     SettingsDest.PERMISSIONS -> tr("Permissions", "권한")
     SettingsDest.PRIVACY -> tr("Privacy and data", "개인정보와 데이터")
     SettingsDest.EXPORT -> tr("Export chats", "대화 내보내기")
@@ -41,7 +43,10 @@ data class SettingEntry(val id: String, val dest: SettingsDest, val en: String, 
 object SettingsIndex {
     val entries: List<SettingEntry> = listOf(
         // AI models
-        SettingEntry("models", SettingsDest.MODELS, "AI models", "AI 모델", listOf("provider", "프로바이더", "공급자", "gpt", "claude", "gemini", "grok", "chatgpt", "openai", "모델 선택", "model")),
+        SettingEntry("models", SettingsDest.MODELS, "AI models", "AI 모델", listOf("provider", "프로바이더", "공급자", "gpt", "claude", "gemini", "openrouter", "groq", "grok", "chatgpt", "openai", "api key", "모델 선택", "model")),
+        SettingEntry("models.offline", SettingsDest.OFFLINE_MODELS, "Offline models", "오프라인 모델", listOf("gguf", "qwen", "llama", "offline", "local", "download", "오프라인", "로컬")),
+        SettingEntry("skills.mcp", SettingsDest.SKILLS_MCP, "MCP & custom skills", "MCP 및 커스텀 스킬", listOf("skill", "mcp", "prompt", "workflow", "스킬")),
+        SettingEntry("voice.gender", SettingsDest.VOICE, "Assistant voice persona", "어시스턴트 목소리", listOf("male", "female", "voice", "aoede", "kore", "puck", "fenrir", "남성", "여성")),
         SettingEntry("model.default", SettingsDest.MODELS, "Connected AIs", "연결된 AI", listOf("default ai", "기본 AI", "default model", "기본 모델", "모델 변경", "disconnect", "연결 해제", "키 바꾸기")),
         SettingEntry("model.add", SettingsDest.MODELS, "Connect an AI", "AI 연결하기", listOf("add", "추가", "api key", "api 키", "connect", "연결", "로그인", "sign in", "openrouter", "ollama", "server", "서버")),
         SettingEntry("model.web", SettingsDest.MODELS, "Web search", "웹 검색", listOf("internet", "인터넷", "sources", "출처")),
@@ -74,9 +79,11 @@ object SettingsIndex {
         SettingEntry("accounts", SettingsDest.PERMISSIONS, "Connected accounts and keys", "연결된 계정과 키", listOf("token", "토큰", "api key", "sign out", "로그아웃", "disconnect", "연결 해제")),
         SettingEntry("accounts.revokeAll", SettingsDest.PERMISSIONS, "Remove all sign-ins and keys", "모든 로그인과 키 해제", listOf("revoke all", "모두 해제")),
         // Phone control
-        SettingEntry("control.confirmSend", SettingsDest.PHONE_CONTROL, "Confirm before sending messages", "메시지 보내기 전 확인", listOf("approve", "승인", "confirm", "확인")),
+        SettingEntry("control.confirmSend", SettingsDest.PHONE_CONTROL, "Confirm before sending (SEND)", "메시지 보내기 전 확인 (SEND)", listOf("approve", "승인", "confirm", "확인")),
+        SettingEntry("control.confirmChange", SettingsDest.PHONE_CONTROL, "Confirm before changes (CHANGE)", "설정 · 상태 변경 전 확인 (CHANGE)", listOf("approve", "승인", "confirm", "확인", "change", "settings", "alarm")),
         SettingEntry("control.locks", SettingsDest.PHONE_CONTROL, "Always-on protections", "항상 켜진 보호", listOf("payment", "결제", "password", "비밀번호", "delete", "삭제")),
-        SettingEntry("control.speed", SettingsDest.PHONE_CONTROL, "Control speed", "조작 속도", listOf("slow", "fast", "천천히", "빠르게")),
+        SettingEntry("control.speed", SettingsDest.PHONE_CONTROL, "Execution speed", "조작 속도", listOf("slow", "medium", "fast", "low-end", "천천히", "보통", "빠르게", "저사양")),
+        SettingEntry("control.floatingBubble", SettingsDest.PHONE_CONTROL, "Floating Buddy bubble", "플로팅 버디 버블", listOf("bubble", "overlay", "floating", "버블", "오버레이")),
         SettingEntry("control.assist", SettingsDest.PHONE_CONTROL, "Press and hold side button", "측면 버튼 길게 누르기", listOf("side key", "assistant", "어시스턴트")),
         // Notifications
         SettingEntry("notify.quiet", SettingsDest.NOTIFICATIONS, "Quiet hours", "방해하지 않는 시간", listOf("do not disturb", "방해 금지", "night", "밤")),
@@ -86,7 +93,8 @@ object SettingsIndex {
         SettingEntry("voice.wait", SettingsDest.VOICE, "Dictation wait time", "받아쓰기 대기 시간", listOf("pause", "mic", "마이크")),
         SettingEntry("voice.readAloud", SettingsDest.VOICE, "Read answers aloud", "답 소리 내어 읽기", listOf("tts", "speak", "읽어")),
         // Display
-        SettingEntry("display.theme", SettingsDest.DISPLAY, "Theme", "테마", listOf("dark mode", "다크 모드", "light", "라이트")),
+        SettingEntry("display.theme", SettingsDest.DISPLAY, "Theme", "테마", listOf("dark mode", "amoled", "black", "다크 모드", "라이트")),
+        SettingEntry("display.accent", SettingsDest.DISPLAY, "Accent glow", "강조 글로우 색상", listOf("accent", "color", "glow", "cyan", "emerald", "crimson", "violet", "색상")),
         SettingEntry("display.font", SettingsDest.DISPLAY, "Text size", "글자 크기", listOf("font", "폰트", "large", "크게")),
         // Privacy and data
         SettingEntry("privacy.retention", SettingsDest.PRIVACY, "Keep chat history", "대화 기록 보관", listOf("history", "기록", "delete old", "자동 삭제")),

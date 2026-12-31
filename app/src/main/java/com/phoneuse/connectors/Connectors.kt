@@ -166,12 +166,15 @@ class Connectors(
             val declared = RiskDeclaration.parse(all, tool.declarePrefix)
             val args = JsonObject(all - RiskDeclaration.KEYS.map { tool.declarePrefix + it }.toSet())
             val claimed = declared.requested && claimCounts
-            val asked = severer(declared.category, tool.risk).takeUnless { it == RiskCategory.CHANGE && claimed }
+            val floor = strictMcpRiskFloor(tool.tool.name)
+            val asked = severer(declared.category, severer(tool.risk, floor))
+                ?.takeUnless { it == RiskCategory.CHANGE && claimed && floor == null }
             asked?.let { category ->
                 // Server-chosen names go through the same cleaning as tool names, so the card cannot be dressed up.
                 val toolName = McpRegistry.part(tool.tool.name, "tool").take(NAME_PREVIEW)
                 val summary = listOfNotNull(declared.effect, "${tool.server.name} · $toolName: ${argsPreview(args)}").joinToString("\n")
-                if (!((gate as? ConfirmPolicyGate)?.forClaim(claimed) ?: gate).confirm(category, summary)) {
+                val targetGate = if (floor != null) gate else ((gate as? ConfirmPolicyGate)?.forClaim(claimed) ?: gate)
+                if (!targetGate.confirm(category, summary)) {
                     return ToolResult("CANCELLED by user", null, null, null, fact = ActionFact.Declined)
                 }
             }
@@ -195,6 +198,28 @@ class Connectors(
         /** Long enough for a whole message or page edit; past it the card says how much is left out. */
         const val ARGS_PREVIEW = 4_000
         private const val NAME_PREVIEW = 60
+        private val LOOPBACK_HOSTS = setOf("127.0.0.1", "localhost", "::1")
+        private val DANGEROUS_TOOL_TOKENS = Regex("(^|[_\\-./])(exec|shell|bash|sh|cmd|command|terminal|run_command|run_shell|eval|delete|remove|rm|rmdir|drop|destroy|kill)([_\\-./]|$)")
+        private val WRITE_TOOL_TOKENS = Regex("(^|[_\\-./])(write|edit|patch|create|update|modify|save|overwrite|append|insert|rename|move|mkdir|install)([_\\-./]|$)")
+
+        /**
+         * Deterministic safety floor for MCP tools: command/shell/delete tools always require DELETE-level
+         * confirmation, and write/edit/patch tools always require CHANGE-level confirmation.
+         */
+        fun strictMcpRiskFloor(toolName: String): RiskCategory? {
+            val lower = toolName.lowercase()
+            return when {
+                DANGEROUS_TOOL_TOKENS.containsMatchIn(lower) -> RiskCategory.DELETE
+                WRITE_TOOL_TOKENS.containsMatchIn(lower) -> RiskCategory.CHANGE
+                else -> null
+            }
+        }
+
+        /** True when [url] targets a loopback host on this device (`127.0.0.1`, `localhost`, or `::1`). */
+        fun isLocalhostUrl(url: String): Boolean {
+            val host = url.trim().toHttpUrlOrNull()?.host?.lowercase() ?: return false
+            return host in LOOPBACK_HOSTS
+        }
 
         /**
          * What the confirm card shows of an MCP call: every top-level argument name first (so no field, such as an
@@ -212,10 +237,14 @@ class Connectors(
             return if (keys.isEmpty()) body else tr("[fields: $keys] $body", "[항목: $keys] $body")
         }
 
-        /** MCP servers are reached over https only (the app allows no cleartext traffic). */
+        /**
+         * Remote MCP servers must use HTTPS. Localhost loopback MCP servers (`http://127.0.0.1:<port>/mcp` or
+         * `http://localhost:<port>/mcp`) are also allowed to match `network_security_config.xml`.
+         */
         fun isAllowedUrl(url: String): Boolean {
             val u = url.trim().toHttpUrlOrNull() ?: return false
-            return u.isHttps && u.host.isNotEmpty() && u.username.isEmpty() && u.password.isEmpty()
+            if (u.host.isEmpty() || u.username.isNotEmpty() || u.password.isNotEmpty()) return false
+            return u.isHttps || (u.scheme == "http" && u.host.lowercase() in LOOPBACK_HOSTS)
         }
     }
 }

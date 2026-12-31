@@ -32,9 +32,13 @@ object ReadAloud {
     /** True while a reply is being read; the chat's menu offers "읽기 멈추기" then. */
     val speaking: StateFlow<Boolean> = _speaking.asStateFlow()
 
+    @Volatile
+    var currentGender: VoiceGender = VoiceGender.FEMALE
+
     /** Reads [text] (Markdown marks dropped) in [language] (a BCP-47 tag; null = the device language). */
     @Synchronized
-    fun speak(context: Context, text: String, language: String? = null) {
+    fun speak(context: Context, text: String, language: String? = null, gender: VoiceGender = currentGender) {
+        currentGender = gender
         val plain = plain(text)
         if (plain.isBlank()) return
         val locale = language?.let { Locale.forLanguageTag(it) } ?: Locale.getDefault()
@@ -48,7 +52,7 @@ object ReadAloud {
             pending = plain to locale
             return
         }
-        say(engine, plain, locale)
+        say(engine, plain, locale, gender)
     }
 
     @Synchronized
@@ -88,12 +92,24 @@ object ReadAloud {
                 if (utteranceId == lastChunk) _speaking.value = false
             }
         })
-        pending?.let { (text, locale) -> say(engine, text, locale) }
+        pending?.let { (text, locale) -> say(engine, text, locale, currentGender) }
         pending = null
     }
 
-    private fun say(engine: TextToSpeech, text: String, locale: Locale) {
+    private fun say(engine: TextToSpeech, text: String, locale: Locale, gender: VoiceGender) {
         if (engine.isLanguageAvailable(locale) >= TextToSpeech.LANG_AVAILABLE) engine.language = locale
+        runCatching { engine.setPitch(gender.ttsPitch) }
+        // Prefer a local voice whose name hints at the chosen gender when available.
+        runCatching {
+            val match = engine.voices?.firstOrNull { v ->
+                v.locale.language == locale.language && !v.isNetworkConnectionRequired &&
+                    when (gender) {
+                        VoiceGender.MALE -> v.name.contains("male", ignoreCase = true) && !v.name.contains("female", ignoreCase = true)
+                        VoiceGender.FEMALE -> v.name.contains("female", ignoreCase = true)
+                    }
+            }
+            if (match != null) engine.voice = match
+        }
         // Long answers go in pieces the engine accepts; the first flushes whatever was being read.
         val max = TextToSpeech.getMaxSpeechInputLength() - 1
         val parts = text.chunked(max)

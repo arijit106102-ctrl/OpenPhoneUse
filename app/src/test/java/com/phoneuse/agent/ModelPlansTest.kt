@@ -30,7 +30,8 @@ class ModelPlansTest {
     private val done = page("Linen", state = true)
     private fun device(vararg screens: ScreenSnapshot) = FakeDeviceController(screens.toList()).apply { apps = listOf(icon) }
     private fun FakeDeviceController.taps() = calls.count { it.startsWith("tap(") }
-    private fun executor(d: DeviceController, gate: UserGate = FakeUserGate()) = ToolExecutor(d, gate, phone = phone)
+    private fun executor(d: DeviceController, gate: UserGate = FakeUserGate()) =
+        ToolExecutor(d, gate, phone = phone, confirmChange = false)
     private suspend fun run(d: DeviceController, json: String = plan, gate: UserGate = FakeUserGate(), tool: String = ModelPlans.UI) =
         ModelPlans(executor(d, gate), steering).run(InputItem.FunctionCall("id", tool, json), null) {}
     private suspend fun native(json: String) = run(device(first), json, tool = ModelPlans.DEVICE)

@@ -99,9 +99,25 @@ object AppGraph {
         }
         voiceLanguage = settings.voiceLanguage.catch { emit(SettingsStore.DEFAULT_VOICE_LANGUAGE) }
             .stateIn(scope, SharingStarted.Eagerly, null)
-        // Settings "조작 속도": every settle of the agent reads it.
+        // Execution speed mode (Fast, Medium, Slow for low-end phones): every settle and capture reads it.
         scope.launch {
-            settings.controlSpeed.catch { emit(ControlSpeed.NORMAL) }.collect { SettleSpeed.scale = it.waitScale }
+            settings.controlSpeed.catch { emit(ControlSpeed.NORMAL) }.collect {
+                SettleSpeed.scale = it.waitScale
+                SettleSpeed.reducedMotion = it.reducedMotion
+                SettleSpeed.maxScreenshotSide = it.maxScreenshotSide
+            }
+        }
+        // Dynamic AURA accent preset: updates both PhoneUseTheme and overlay glow gradients.
+        scope.launch {
+            settings.accentPreset.catch { emit(AccentPreset.CYAN_INDIGO) }.collect {
+                com.phoneuse.ui.theme.AccentRuntime.current = it
+            }
+        }
+        // Assistant voice persona (Male / Female): applied to Android TTS pitch/voice and Gemini Live setup.
+        scope.launch {
+            settings.voiceGender.catch { emit(VoiceGender.FEMALE) }.collect {
+                ReadAloud.currentGender = it
+            }
         }
         http = OkHttpClient.Builder()
             .connectTimeout(15, TimeUnit.SECONDS)

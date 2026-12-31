@@ -37,10 +37,22 @@ internal object LiveProtocol {
         }
     }
 
-    fun setup(control: Boolean) = buildJsonObject {
+    fun setup(
+        control: Boolean,
+        voiceName: String = com.phoneuse.app.ReadAloud.currentGender.primaryGeminiVoice,
+    ) = buildJsonObject {
         putJsonObject("setup") {
             put("model", "models/gemini-live-1")
-            putJsonObject("generationConfig") { putJsonArray("responseModalities") { add("AUDIO") } }
+            putJsonObject("generationConfig") {
+                putJsonArray("responseModalities") { add("AUDIO") }
+                putJsonObject("speechConfig") {
+                    putJsonObject("voiceConfig") {
+                        putJsonObject("prebuiltVoiceConfig") {
+                            put("voiceName", voiceName)
+                        }
+                    }
+                }
+            }
             putJsonObject("contextWindowCompression") { putJsonObject("slidingWindow") {} }
             putJsonObject("systemInstruction") {
                 putJsonArray("parts") {

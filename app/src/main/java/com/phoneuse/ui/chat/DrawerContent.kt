@@ -58,12 +58,15 @@ import com.phoneuse.ui.theme.PuDialog
 import com.phoneuse.ui.theme.PuIcons
 import com.phoneuse.ui.theme.pu
 import com.phoneuse.ui.theme.scrollFade
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.launch
 import java.time.ZoneId
 
 /**
  * The conversations, grouped by day, with a button for a new one. Long-press a conversation to delete it. Where there
  * are no tabs (wide screens), routines and settings are at the bottom.
  */
+@OptIn(androidx.compose.material3.ExperimentalMaterial3Api::class)
 @Composable
 fun DrawerContent(
     conversations: List<Conversation>,
@@ -77,12 +80,41 @@ fun DrawerContent(
     /** The board's "루틴 n" tool button; [routinesOn] is how many are switched on. */
     onRoutines: (() -> Unit)? = null,
     routinesOn: Int = 0,
+    onPin: ((Long, Boolean) -> Unit)? = null,
+    onRename: ((Long, String) -> Unit)? = null,
+    onRefresh: (suspend () -> Unit)? = null,
 ) {
     val c = pu
+    val scope = androidx.compose.runtime.rememberCoroutineScope()
+    var actionTarget by remember { mutableStateOf<Conversation?>(null) }
+    var renameTarget by remember { mutableStateOf<Conversation?>(null) }
     var confirmDelete by remember { mutableStateOf<Conversation?>(null) }
+    var refreshing by remember { mutableStateOf(false) }
+
     val now = remember(conversations) { System.currentTimeMillis() }
     val zone = remember { ZoneId.systemDefault() }
-    val groups = remember(conversations, now) { groupConversations(conversations, now, zone) }
+    val pinned = remember(conversations) { conversations.filter { it.pinned } }
+    val unpinned = remember(conversations) { conversations.filterNot { it.pinned } }
+    val groups = remember(unpinned, now) { groupConversations(unpinned, now, zone) }
+
+    val doPin: (Long, Boolean) -> Unit = { id, pin ->
+        if (onPin != null) {
+            onPin(id, pin)
+        } else {
+            scope.launch {
+                runCatching { com.phoneuse.app.AppGraph.chats.setPinned(id, pin) }
+            }
+        }
+    }
+    val doRename: (Long, String) -> Unit = { id, title ->
+        if (onRename != null) {
+            onRename(id, title)
+        } else {
+            scope.launch {
+                runCatching { com.phoneuse.app.AppGraph.chats.rename(id, title) }
+            }
+        }
+    }
 
     Column(modifier.fillMaxHeight().windowInsetsPadding(WindowInsets.systemBars).imePadding()) {
         Row(
@@ -101,38 +133,77 @@ fun DrawerContent(
             ) { Icon(PuIcons.Compose, null, tint = c.onPrimary, modifier = Modifier.size(21.dp)) }
         }
 
-        if (groups.isEmpty()) {
-            Column(
-                Modifier.weight(1f).fillMaxWidth().padding(horizontal = 32.dp),
-                horizontalAlignment = Alignment.CenterHorizontally,
-                verticalArrangement = Arrangement.Center,
-            ) {
-                Buddy(72.dp)
-                Spacer(Modifier.height(18.dp))
-                Text(tr("No chats yet", "아직 대화가 없어요"), fontSize = 17.sp, lineHeight = 23.sp, fontWeight = FontWeight.SemiBold, color = c.text)
-                Spacer(Modifier.height(6.dp))
-                Text(tr("Chats pile up here once you ask for something.", "할 일을 말하면 여기에 쌓여요."), fontSize = 14.5.sp, lineHeight = 21.sp, color = c.textSub, textAlign = TextAlign.Center)
-            }
-        } else {
-            LazyColumn(Modifier.weight(1f).fillMaxWidth().scrollFade(bg = pu.surface), contentPadding = PaddingValues(start = 12.dp, end = 12.dp, top = 2.dp, bottom = 16.dp)) {
-                for ((label, list) in groups) {
-                    item(key = "sec-$label") {
-                        Text(
-                            label,
-                            Modifier.semantics { heading() }.padding(start = 12.dp, end = 12.dp, top = 18.dp, bottom = 6.dp),
-                            fontSize = 13.sp,
-                            fontWeight = FontWeight.SemiBold,
-                            color = c.textSub,
-                        )
+        androidx.compose.material3.pulltorefresh.PullToRefreshBox(
+            isRefreshing = refreshing,
+            onRefresh = {
+                scope.launch {
+                    refreshing = true
+                    try {
+                        onRefresh?.invoke()
+                        kotlinx.coroutines.delay(250)
+                    } finally {
+                        refreshing = false
                     }
-                    items(list, key = { it.id }) { conv ->
-                        ConversationRow(
-                            conv,
-                            selected = conv.id == current,
-                            time = conversationTime(conv.updatedAt, now, zone),
-                            onClick = { onSelect(conv.id) },
-                            onLongClick = { confirmDelete = conv },
-                        )
+                }
+            },
+            modifier = Modifier.weight(1f).fillMaxWidth(),
+        ) {
+            if (pinned.isEmpty() && groups.isEmpty()) {
+                Column(
+                    Modifier.fillMaxHeight().fillMaxWidth().padding(horizontal = 32.dp),
+                    horizontalAlignment = Alignment.CenterHorizontally,
+                    verticalArrangement = Arrangement.Center,
+                ) {
+                    Buddy(72.dp)
+                    Spacer(Modifier.height(18.dp))
+                    Text(tr("No chats yet", "아직 대화가 없어요"), fontSize = 17.sp, lineHeight = 23.sp, fontWeight = FontWeight.SemiBold, color = c.text)
+                    Spacer(Modifier.height(6.dp))
+                    Text(tr("Chats pile up here once you ask for something.", "할 일을 말하면 여기에 쌓여요."), fontSize = 14.5.sp, lineHeight = 21.sp, color = c.textSub, textAlign = TextAlign.Center)
+                }
+            } else {
+                LazyColumn(
+                    Modifier.fillMaxHeight().fillMaxWidth().scrollFade(bg = pu.surface),
+                    contentPadding = PaddingValues(start = 12.dp, end = 12.dp, top = 2.dp, bottom = 16.dp),
+                ) {
+                    if (pinned.isNotEmpty()) {
+                        item(key = "sec-pinned") {
+                            Text(
+                                tr("Pinned", "고정됨"),
+                                Modifier.semantics { heading() }.padding(start = 12.dp, end = 12.dp, top = 12.dp, bottom = 6.dp),
+                                fontSize = 13.sp,
+                                fontWeight = FontWeight.SemiBold,
+                                color = c.accentText,
+                            )
+                        }
+                        items(pinned, key = { "pin-${it.id}" }) { conv ->
+                            ConversationRow(
+                                conv,
+                                selected = conv.id == current,
+                                time = conversationTime(conv.updatedAt, now, zone),
+                                onClick = { onSelect(conv.id) },
+                                onLongClick = { actionTarget = conv },
+                            )
+                        }
+                    }
+                    for ((label, list) in groups) {
+                        item(key = "sec-$label") {
+                            Text(
+                                label,
+                                Modifier.semantics { heading() }.padding(start = 12.dp, end = 12.dp, top = 18.dp, bottom = 6.dp),
+                                fontSize = 13.sp,
+                                fontWeight = FontWeight.SemiBold,
+                                color = c.textSub,
+                            )
+                        }
+                        items(list, key = { it.id }) { conv ->
+                            ConversationRow(
+                                conv,
+                                selected = conv.id == current,
+                                time = conversationTime(conv.updatedAt, now, zone),
+                                onClick = { onSelect(conv.id) },
+                                onLongClick = { actionTarget = conv },
+                            )
+                        }
                     }
                 }
             }
@@ -148,6 +219,62 @@ fun DrawerContent(
         }
     }
 
+    actionTarget?.let { conv ->
+        PuDialog(
+            title = conv.title.ifBlank { tr("Chat options", "대화 관리") },
+            onDismiss = { actionTarget = null },
+            confirm = tr("Close", "닫기"),
+            onConfirm = { actionTarget = null },
+        ) {
+            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                ChatActionOption(
+                    label = if (conv.pinned) tr("Unpin chat", "고정 해제") else tr("Pin chat", "상단 고정"),
+                    onClick = {
+                        doPin(conv.id, !conv.pinned)
+                        actionTarget = null
+                    },
+                )
+                ChatActionOption(
+                    label = tr("Rename chat", "이름 바꾸기"),
+                    onClick = {
+                        actionTarget = null
+                        renameTarget = conv
+                    },
+                )
+                ChatActionOption(
+                    label = tr("Delete chat", "대화 삭제"),
+                    danger = true,
+                    onClick = {
+                        actionTarget = null
+                        confirmDelete = conv
+                    },
+                )
+            }
+        }
+    }
+
+    renameTarget?.let { conv ->
+        var text by remember(conv.id) { mutableStateOf(conv.title) }
+        PuDialog(
+            title = tr("Rename chat", "대화 이름 바꾸기"),
+            onDismiss = { renameTarget = null },
+            confirm = tr("Save", "저장"),
+            onConfirm = {
+                val trimmed = text.trim()
+                if (trimmed.isNotEmpty()) doRename(conv.id, trimmed)
+                renameTarget = null
+            },
+        ) {
+            androidx.compose.material3.OutlinedTextField(
+                value = text,
+                onValueChange = { text = it },
+                singleLine = true,
+                placeholder = { Text(tr("Chat title", "대화 제목")) },
+                modifier = Modifier.fillMaxWidth(),
+            )
+        }
+    }
+
     confirmDelete?.let { conv ->
         DeleteDialog(
             title = tr("Delete this chat?", "대화를 지울까요?"),
@@ -158,6 +285,27 @@ fun DrawerContent(
                 confirmDelete = null
             },
             onDismiss = { confirmDelete = null },
+        )
+    }
+}
+
+@Composable
+private fun ChatActionOption(label: String, danger: Boolean = false, onClick: () -> Unit) {
+    val c = pu
+    Row(
+        Modifier
+            .fillMaxWidth()
+            .clip(RoundedCornerShape(14.dp))
+            .background(if (danger) c.dangerSoft else c.bubble)
+            .clickable(role = Role.Button, onClick = onClick)
+            .padding(horizontal = 14.dp, vertical = 12.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Text(
+            label,
+            fontSize = 15.sp,
+            fontWeight = FontWeight.SemiBold,
+            color = if (danger) c.danger else c.text,
         )
     }
 }

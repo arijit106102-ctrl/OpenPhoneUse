@@ -43,10 +43,13 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.State
+import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
+import com.phoneuse.ui.theme.glowGradient
+import com.phoneuse.ui.theme.glowSoft
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -97,12 +100,6 @@ import com.phoneuse.ui.theme.floating
 import com.phoneuse.ui.theme.pu
 import kotlinx.coroutines.delay
 
-/** The light around the screen while the agent works: the same in light and dark, over any app. */
-private val GlowColors = listOf(
-    Color(0xFF3D5CFF), Color(0xFF6FB4FF), Color(0xFFFFB38A), Color(0xFF8B6BFF), Color(0xFF3D5CFF),
-)
-private val GlowSoft = Color(0xFF5B78FF)
-
 private const val GLOW_STEPS = 24
 private const val CORNER_DP = 40f
 private const val EDGE_DP = 4f
@@ -110,8 +107,11 @@ private const val GLOW_DP = 34f
 
 @Composable
 fun BorderGlow(phase: AgentPhase) {
-    val pulsing = phase == AgentPhase.THINKING
-    // The animation exists only while THINKING; its value is read in the graphics layer (no recomposition).
+    val accent by com.phoneuse.ui.theme.AccentRuntime.flow.collectAsState()
+    val glowColors = accent.glowGradient()
+    val glowSoft = accent.glowSoft()
+    val pulsing = phase == AgentPhase.THINKING && !com.phoneuse.service.SettleSpeed.reducedMotion
+    // The animation exists only while THINKING (and motion isn't reduced for low-end phones).
     val animated: State<Float>? = if (pulsing) {
         rememberInfiniteTransition(label = "border").animateFloat(
             initialValue = 0.55f,
@@ -126,11 +126,11 @@ fun BorderGlow(phase: AgentPhase) {
         Modifier
             .fillMaxSize()
             .graphicsLayer { alpha = animated?.value ?: 0.85f }
-            .drawBehind { drawInnerGlow() },
+            .drawBehind { drawInnerGlow(glowColors, glowSoft) },
     )
 }
 
-private fun DrawScope.drawInnerGlow() {
+private fun DrawScope.drawInnerGlow(glowColors: List<Color>, glowSoft: Color) {
     val edge = EDGE_DP.dp.toPx()
     val glow = GLOW_DP.dp.toPx()
     val corner = CORNER_DP.dp.toPx()
@@ -140,7 +140,7 @@ private fun DrawScope.drawInnerGlow() {
         val inset = edge + i * stepPx + stepPx / 2
         val falloff = 1f - i / GLOW_STEPS.toFloat()
         drawRoundRect(
-            color = GlowSoft.copy(alpha = 0.34f * falloff * falloff),
+            color = glowSoft.copy(alpha = 0.34f * falloff * falloff),
             topLeft = Offset(inset, inset),
             size = Size(size.width - 2 * inset, size.height - 2 * inset),
             cornerRadius = CornerRadius((corner - inset).coerceAtLeast(0f)),
@@ -148,7 +148,7 @@ private fun DrawScope.drawInnerGlow() {
         )
     }
     drawRoundRect(
-        brush = Brush.linearGradient(GlowColors, Offset.Zero, Offset(size.width, size.height)),
+        brush = Brush.linearGradient(glowColors, Offset.Zero, Offset(size.width, size.height)),
         topLeft = Offset(edge / 2, edge / 2),
         size = Size(size.width - edge, size.height - edge),
         cornerRadius = CornerRadius(corner),

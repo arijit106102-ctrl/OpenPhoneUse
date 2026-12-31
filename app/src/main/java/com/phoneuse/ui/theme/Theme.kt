@@ -9,6 +9,8 @@ import androidx.compose.material3.lightColorScheme
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.Immutable
+import androidx.compose.runtime.collectAsState
+import androidx.compose.runtime.getValue
 import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalDensity
@@ -82,111 +84,253 @@ data class PuColors(
     /** The soft light behind the agent on the home and voice screens: cool above, warm below. */
     val skyTop: Color,
     val skyMid: Color,
+    /** AURA ambient glow pair (cyan + indigo) used for active borders, focus highlights, and orb accents. */
+    val glowCyan: Color,
+    val glowIndigo: Color,
 )
 
 val LightPu = PuColors(
     dark = false,
-    bg = Color(0xFFFFFFFF),
+    bg = Color(0xFFF8FAFC),
     surface = Color(0xFFFFFFFF),
-    line = Color(0xFFEBEBED),
-    lineSoft = Color(0xFFF1F1F4),
-    inputBorder = Color(0xFFE4E4E8),
-    text = Color(0xFF17171B),
-    textSub = Color(0xFF747477),
-    text2 = Color(0xFF3A3A42),
-    bubble = Color(0xFFF4F4F7),
-    userBubble = Color(0xFF17171B),
+    line = Color(0xFFE2E8F0),
+    lineSoft = Color(0xFFEDF2F7),
+    inputBorder = Color(0xFFCBD5E1),
+    text = Color(0xFF0F172A),
+    textSub = Color(0xFF64748B),
+    text2 = Color(0xFF334155),
+    bubble = Color(0xFFF1F5F9),
+    userBubble = Color(0xFF4F46E5),
     onUserBubble = Color(0xFFFFFFFF),
-    agentBubble = Color(0xFFF4F4F7),
-    primary = Color(0xFF17171B),
+    agentBubble = Color(0xFFFFFFFF),
+    primary = Color(0xFF4F46E5),
     onPrimary = Color(0xFFFFFFFF),
-    accent = Color(0xFF17171B),
+    accent = Color(0xFF0891B2),
     onAccent = Color(0xFFFFFFFF),
-    accentText = Color(0xFF17171B),
-    accentSoft = Color(0xFFF4F4F7),
-    accentBorder = Color(0xFFE4E4E8),
+    accentText = Color(0xFF0E7490),
+    accentSoft = Color(0xFFECFEFF),
+    accentBorder = Color(0xFFA5F3FC),
     danger = Color(0xFFD6292F),
     dangerSoft = Color(0xFFFDECEC),
     dangerBorder = Color(0xFFF6CDCE),
     money = Color(0xFF0B7350),
     moneySoft = Color(0xFFE2F4EC),
     moneyBorder = Color(0xFFBFE4D3),
-    secure = Color(0xFF17171B),
-    secureSoft = Color(0xFFF4F4F7),
-    secureBorder = Color(0xFFE4E4E8),
+    secure = Color(0xFF4338CA),
+    secureSoft = Color(0xFFEEF2FF),
+    secureBorder = Color(0xFFC7D2FE),
     success = Color(0xFF0B8457),
     successSoft = Color(0xFFE2F4EC),
-    sunken = Color(0xFFF5F5F8),
-    chip = Color(0xFFF4F4F5),
-    segmentBg = Color(0xFFF0F0F3),
+    sunken = Color(0xFFF1F5F9),
+    chip = Color(0xFFEEF2FF),
+    segmentBg = Color(0xFFE2E8F0),
     segmentOn = Color(0xFFFFFFFF),
-    switchOff = Color(0xFFCBD0D9),
-    radioOff = Color(0xFFA8AFBB),
-    scrim = Color(0x5C0B0E14),
-    glow = Color(0xFF17171B),
-    agentDot = Color(0xFF17171B),
-    liveBg = Color(0xFFF4F4F7),
-    liveBorder = Color(0xFFE4E4E8),
-    liveText = Color(0xFF17171B),
+    switchOff = Color(0xFFCBD5E1),
+    radioOff = Color(0xFF94A3B8),
+    scrim = Color(0x700B1120),
+    glow = Color(0xFF06B6D4),
+    agentDot = Color(0xFF06B6D4),
+    liveBg = Color(0xFFECFEFF),
+    liveBorder = Color(0xFF67E8F9),
+    liveText = Color(0xFF0E7490),
     memory = Color(0xFFA34617),
     memorySoft = Color(0xFFFFF1E7),
     memoryText = Color(0xFF4A3428),
     guessBg = Color(0xFFFFF6E3),
-    skyTop = Color(0xFFFFFFFF),
-    skyMid = Color(0xFFFFFFFF),
+    skyTop = Color(0xFFECFEFF),
+    skyMid = Color(0xFFEEF2FF),
+    glowCyan = Color(0xFF06B6D4),
+    glowIndigo = Color(0xFF4F46E5),
 )
 
 val DarkPu = PuColors(
     dark = true,
-    bg = Color(0xFF19191A),
-    surface = Color(0xFF1B1B21),
-    line = Color(0xFF303039),
-    lineSoft = Color(0xFF26262C),
-    inputBorder = Color(0xFF343436),
-    text = Color(0xFFF8F8F8),
-    textSub = Color(0xFFACABB8),
-    text2 = Color(0xFFD6D6DE),
-    bubble = Color(0xFF292930),
-    userBubble = Color(0xFFF8F8FB),
-    onUserBubble = Color(0xFF17171B),
-    agentBubble = Color(0xFF292930),
-    primary = Color(0xFFF8F8FB),
-    onPrimary = Color(0xFF17171B),
-    accent = Color(0xFFF8F8FB),
-    onAccent = Color(0xFF17171B),
-    accentText = Color(0xFFF8F8F8),
-    accentSoft = Color(0xFF292930),
-    accentBorder = Color(0xFF343436),
+    bg = Color(0xFF000000),
+    surface = Color(0xFF000000),
+    line = Color(0xFF1A1A22),
+    lineSoft = Color(0xFF121218),
+    inputBorder = Color(0xFF272730),
+    text = Color(0xFFF4F4F6),
+    textSub = Color(0xFF94A3B8),
+    text2 = Color(0xFFCBD5E1),
+    bubble = Color(0xFF0E0E12),
+    userBubble = Color(0xFF4F46E5),
+    onUserBubble = Color(0xFFFFFFFF),
+    agentBubble = Color(0xFF0A0A0E),
+    primary = Color(0xFF6366F1),
+    onPrimary = Color(0xFFFFFFFF),
+    accent = Color(0xFF22D3EE),
+    onAccent = Color(0xFF06202A),
+    accentText = Color(0xFF22D3EE),
+    accentSoft = Color(0xFF0A1F29),
+    accentBorder = Color(0xFF164E63),
     danger = Color(0xFFFF8A86),
-    dangerSoft = Color(0xFF3A1B1D),
+    dangerSoft = Color(0xFF2E1214),
     dangerBorder = Color(0xFF5E2A2D),
     money = Color(0xFF5FD3A5),
-    moneySoft = Color(0xFF12312A),
+    moneySoft = Color(0xFF0B241E),
     moneyBorder = Color(0xFF1F4F42),
-    secure = Color(0xFFF8F8FB),
-    secureSoft = Color(0xFF292930),
-    secureBorder = Color(0xFF343436),
+    secure = Color(0xFFA5B4FC),
+    secureSoft = Color(0xFF161336),
+    secureBorder = Color(0xFF3730A3),
     success = Color(0xFF4FD1A0),
-    successSoft = Color(0xFF12312A),
-    sunken = Color(0xFF24242C),
-    chip = Color(0xFF2C2C2E),
-    segmentBg = Color(0xFF24242C),
-    segmentOn = Color(0xFF343943),
-    switchOff = Color(0xFF3B414C),
-    radioOff = Color(0xFF5B6370),
-    scrim = Color(0x99000000),
-    glow = Color(0xFFF8F8FB),
-    agentDot = Color(0xFFF8F8FB),
-    liveBg = Color(0xFF292930),
-    liveBorder = Color(0xFF343436),
-    liveText = Color(0xFFF8F8F8),
+    successSoft = Color(0xFF0B241E),
+    sunken = Color(0xFF07070A),
+    chip = Color(0xFF111116),
+    segmentBg = Color(0xFF0C0C10),
+    segmentOn = Color(0xFF1E1E28),
+    switchOff = Color(0xFF2B2B36),
+    radioOff = Color(0xFF64748B),
+    scrim = Color(0xCC000000),
+    glow = Color(0xFF22D3EE),
+    agentDot = Color(0xFF22D3EE),
+    liveBg = Color(0xFF0A1F29),
+    liveBorder = Color(0xFF155E75),
+    liveText = Color(0xFF67E8F9),
     memory = Color(0xFFFFB58A),
-    memorySoft = Color(0xFF33241B),
+    memorySoft = Color(0xFF261811),
     memoryText = Color(0xFFF3DDD0),
-    guessBg = Color(0xFF2E2717),
-    skyTop = Color(0xFF19191A),
-    skyMid = Color(0xFF19191A),
+    guessBg = Color(0xFF211C0E),
+    skyTop = Color(0xFF000000),
+    skyMid = Color(0xFF000000),
+    glowCyan = Color(0xFF22D3EE),
+    glowIndigo = Color(0xFF818CF8),
 )
+
+/** Live accent preset shared across in-app Compose UI and Accessibility overlays. */
+object AccentRuntime {
+    private val _flow = kotlinx.coroutines.flow.MutableStateFlow(com.phoneuse.app.AccentPreset.CYAN_INDIGO)
+    val flow: kotlinx.coroutines.flow.StateFlow<com.phoneuse.app.AccentPreset> = _flow
+
+    var current: com.phoneuse.app.AccentPreset
+        get() = _flow.value
+        set(value) { _flow.value = value }
+}
+
+/** Glow gradient stops for the overlay border and floating Buddy ring. */
+fun com.phoneuse.app.AccentPreset.glowGradient(): List<Color> = when (this) {
+    com.phoneuse.app.AccentPreset.CYAN_INDIGO -> listOf(
+        Color(0xFF22D3EE), Color(0xFF38BDF8), Color(0xFF6366F1), Color(0xFF818CF8), Color(0xFF22D3EE),
+    )
+    com.phoneuse.app.AccentPreset.EMERALD_TEAL -> listOf(
+        Color(0xFF10B981), Color(0xFF34D399), Color(0xFF14B8A6), Color(0xFF2DD4BF), Color(0xFF10B981),
+    )
+    com.phoneuse.app.AccentPreset.CRIMSON_AMBER -> listOf(
+        Color(0xFFEF4444), Color(0xFFF97316), Color(0xFFF59E0B), Color(0xFFFBBF24), Color(0xFFEF4444),
+    )
+    com.phoneuse.app.AccentPreset.VIOLET_MAGENTA -> listOf(
+        Color(0xFF8B5CF6), Color(0xFFA78BFA), Color(0xFFEC4899), Color(0xFFF472B6), Color(0xFF8B5CF6),
+    )
+}
+
+/** Soft inner ring color matching [AccentPreset]. */
+fun com.phoneuse.app.AccentPreset.glowSoft(): Color = when (this) {
+    com.phoneuse.app.AccentPreset.CYAN_INDIGO -> Color(0xFF38BDF8)
+    com.phoneuse.app.AccentPreset.EMERALD_TEAL -> Color(0xFF14B8A6)
+    com.phoneuse.app.AccentPreset.CRIMSON_AMBER -> Color(0xFFF59E0B)
+    com.phoneuse.app.AccentPreset.VIOLET_MAGENTA -> Color(0xFFC026D3)
+}
+
+/** Applies [preset] accents onto a light or AMOLED-dark [PuColors] palette. */
+fun PuColors.withAccent(preset: com.phoneuse.app.AccentPreset): PuColors = when (preset) {
+    com.phoneuse.app.AccentPreset.CYAN_INDIGO -> this
+    com.phoneuse.app.AccentPreset.EMERALD_TEAL -> if (dark) copy(
+        userBubble = Color(0xFF059669),
+        primary = Color(0xFF10B981),
+        accent = Color(0xFF2DD4BF),
+        onAccent = Color(0xFF042F2E),
+        accentText = Color(0xFF2DD4BF),
+        accentSoft = Color(0xFF042F2E),
+        accentBorder = Color(0xFF0F766E),
+        glow = Color(0xFF10B981),
+        agentDot = Color(0xFF2DD4BF),
+        liveBg = Color(0xFF042F2E),
+        liveBorder = Color(0xFF0D9488),
+        liveText = Color(0xFF5EEAD4),
+        glowCyan = Color(0xFF2DD4BF),
+        glowIndigo = Color(0xFF10B981),
+    ) else copy(
+        userBubble = Color(0xFF059669),
+        primary = Color(0xFF059669),
+        accent = Color(0xFF0D9488),
+        accentText = Color(0xFF0F766E),
+        accentSoft = Color(0xFFECFDF5),
+        accentBorder = Color(0xFF99F6E4),
+        glow = Color(0xFF10B981),
+        agentDot = Color(0xFF10B981),
+        liveBg = Color(0xFFF0FDFA),
+        liveBorder = Color(0xFF5EEAD4),
+        liveText = Color(0xFF0F766E),
+        skyTop = Color(0xFFECFDF5),
+        skyMid = Color(0xFFF0FDFA),
+        glowCyan = Color(0xFF14B8A6),
+        glowIndigo = Color(0xFF059669),
+    )
+    com.phoneuse.app.AccentPreset.CRIMSON_AMBER -> if (dark) copy(
+        userBubble = Color(0xFFDC2626),
+        primary = Color(0xFFEF4444),
+        accent = Color(0xFFFBBF24),
+        onAccent = Color(0xFF2B1800),
+        accentText = Color(0xFFFBBF24),
+        accentSoft = Color(0xFF291803),
+        accentBorder = Color(0xFF92400E),
+        glow = Color(0xFFF59E0B),
+        agentDot = Color(0xFFFBBF24),
+        liveBg = Color(0xFF29140A),
+        liveBorder = Color(0xFFB45309),
+        liveText = Color(0xFFFCD34D),
+        glowCyan = Color(0xFFFBBF24),
+        glowIndigo = Color(0xFFEF4444),
+    ) else copy(
+        userBubble = Color(0xFFDC2626),
+        primary = Color(0xFFDC2626),
+        accent = Color(0xFFD97706),
+        accentText = Color(0xFFB45309),
+        accentSoft = Color(0xFFFFFBEB),
+        accentBorder = Color(0xFFFCD34D),
+        glow = Color(0xFFF59E0B),
+        agentDot = Color(0xFFEF4444),
+        liveBg = Color(0xFFFFF7ED),
+        liveBorder = Color(0xFFFDBA74),
+        liveText = Color(0xFFB45309),
+        skyTop = Color(0xFFFFFBEB),
+        skyMid = Color(0xFFFEF2F2),
+        glowCyan = Color(0xFFF59E0B),
+        glowIndigo = Color(0xFFDC2626),
+    )
+    com.phoneuse.app.AccentPreset.VIOLET_MAGENTA -> if (dark) copy(
+        userBubble = Color(0xFF7C3AED),
+        primary = Color(0xFF8B5CF6),
+        accent = Color(0xFFF472B6),
+        onAccent = Color(0xFF2E0219),
+        accentText = Color(0xFFF472B6),
+        accentSoft = Color(0xFF261133),
+        accentBorder = Color(0xFF9D174D),
+        glow = Color(0xFFEC4899),
+        agentDot = Color(0xFFF472B6),
+        liveBg = Color(0xFF241033),
+        liveBorder = Color(0xFFBE185D),
+        liveText = Color(0xFFF9A8D4),
+        glowCyan = Color(0xFFF472B6),
+        glowIndigo = Color(0xFF8B5CF6),
+    ) else copy(
+        userBubble = Color(0xFF7C3AED),
+        primary = Color(0xFF7C3AED),
+        accent = Color(0xFFDB2777),
+        accentText = Color(0xFF9D174D),
+        accentSoft = Color(0xFFFDF2F8),
+        accentBorder = Color(0xFFFBCFE8),
+        glow = Color(0xFF8B5CF6),
+        agentDot = Color(0xFFEC4899),
+        liveBg = Color(0xFFF5F3FF),
+        liveBorder = Color(0xFFC4B5FD),
+        liveText = Color(0xFF6D28D9),
+        skyTop = Color(0xFFF5F3FF),
+        skyMid = Color(0xFFFDF2F8),
+        glowCyan = Color(0xFFEC4899),
+        glowIndigo = Color(0xFF7C3AED),
+    )
+}
 
 val LocalPu = staticCompositionLocalOf { LightPu }
 
@@ -234,8 +378,13 @@ fun isDark(mode: ThemeMode): Boolean = when (mode) {
 
 /** [fontScale]: Settings "글자 크기", on top of the system font size. */
 @Composable
-fun PhoneUseTheme(dark: Boolean, fontScale: Float = 1f, content: @Composable () -> Unit) {
-    val c = if (dark) DarkPu else LightPu
+fun PhoneUseTheme(
+    dark: Boolean,
+    fontScale: Float = 1f,
+    content: @Composable () -> Unit,
+) {
+    val accent by AccentRuntime.flow.collectAsState()
+    val c = (if (dark) DarkPu else LightPu).withAccent(accent)
     val scheme = if (dark) {
         darkColorScheme(
             primary = c.primary, onPrimary = c.onPrimary, background = c.bg, onBackground = c.text,

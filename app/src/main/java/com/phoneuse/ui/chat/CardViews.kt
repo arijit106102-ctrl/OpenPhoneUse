@@ -125,6 +125,101 @@ fun ConfirmDetails(copy: ConfirmCopy) {
     }
 }
 
+/**
+ * Strict blocking confirmation modal for sensitive actions (MONEY, SECURITY, DELETE, SEND, CHANGE).
+ * Cannot be dismissed by tapping outside or pressing Back; the user must explicitly Deny or Approve.
+ */
+@Composable
+fun ConfirmPopupDialog(
+    card: ChatCard.Confirm,
+    onAnswer: (Long, String) -> Unit,
+) {
+    val c = pu
+    val look = card.category.look(c)
+    val copy = confirmCopy(card.category, card.summary)
+    val shape = RoundedCornerShape(26.dp)
+    val borderColor = if (look.danger) look.fg.copy(alpha = 0.7f) else look.border
+    androidx.compose.ui.window.Dialog(
+        onDismissRequest = {},
+        properties = androidx.compose.ui.window.DialogProperties(
+            dismissOnBackPress = false,
+            dismissOnClickOutside = false,
+            usePlatformDefaultWidth = false,
+        ),
+    ) {
+        Box(
+            Modifier
+                .fillMaxWidth()
+                .padding(horizontal = 20.dp),
+            contentAlignment = Alignment.Center,
+        ) {
+            Column(
+                Modifier
+                    .fillMaxWidth()
+                    .floating(shape, strong = true)
+                    .clip(shape)
+                    .background(c.surface)
+                    .border(1.5.dp, borderColor, shape)
+                    .padding(18.dp),
+                verticalArrangement = Arrangement.spacedBy(12.dp),
+            ) {
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                ) {
+                    Box(
+                        Modifier
+                            .clip(RoundedCornerShape(10.dp))
+                            .background(look.soft)
+                            .border(1.dp, look.border, RoundedCornerShape(10.dp))
+                            .padding(horizontal = 10.dp, vertical = 5.dp),
+                    ) {
+                        Row(
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(6.dp),
+                        ) {
+                            Icon(look.icon, null, tint = look.fg, modifier = Modifier.size(14.dp))
+                            Text(
+                                card.category.name,
+                                fontSize = 11.sp,
+                                lineHeight = 14.sp,
+                                fontWeight = FontWeight.Bold,
+                                letterSpacing = 0.6.sp,
+                                color = look.fg,
+                            )
+                        }
+                    }
+                    copy.kicker?.let {
+                        Text(it, fontSize = 12.5.sp, lineHeight = 17.sp, fontWeight = FontWeight.SemiBold, color = c.textSub)
+                    }
+                }
+                Text(
+                    copy.question,
+                    Modifier.semantics { heading() },
+                    fontSize = 17.sp,
+                    lineHeight = 24.sp,
+                    fontWeight = FontWeight.Bold,
+                    color = c.text,
+                )
+                ConfirmDetails(copy)
+                copy.note?.let {
+                    Text(it, fontSize = 12.5.sp, lineHeight = 18.sp, color = c.textSub)
+                }
+                ButtonPair {
+                    SoftPill(tr("Deny", "거부"), Modifier.weight(1f)) { onAnswer(card.id, ChatUserGate.CONFIRM_NO) }
+                    PuButton(
+                        copy.allowLabel,
+                        { onAnswer(card.id, ChatUserGate.CONFIRM_YES) },
+                        Modifier.weight(1f),
+                        if (look.danger) ButtonKind.DANGER else ButtonKind.PRIMARY,
+                        height = 46.dp,
+                    )
+                }
+            }
+        }
+    }
+}
+
 /** A question card from [ChatUserGate], shown above the composer. Answers go to [onAnswer] with the card id. */
 @OptIn(ExperimentalLayoutApi::class)
 @Composable

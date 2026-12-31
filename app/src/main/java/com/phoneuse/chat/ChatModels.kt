@@ -91,4 +91,4 @@ data class ChatMessage(
     val sources: List<SourceLink> get() = extras.sources
 }
 
-data class Conversation(val id: Long, val title: String, val updatedAt: Long)
+data class Conversation(val id: Long, val title: String, val updatedAt: Long, val pinned: Boolean = false)

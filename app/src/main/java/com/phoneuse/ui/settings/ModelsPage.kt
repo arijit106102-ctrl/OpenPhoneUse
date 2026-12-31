@@ -85,6 +85,30 @@ internal fun ModelsPage(
             NavRow(PuIcons.Plus, tr("Connect an AI", "AI 연결하기"), null, onClick = onConnect, first = true, anchor = "model.add",
                 sub = tr("ChatGPT, Claude, Gemini, Grok or your own server", "ChatGPT, Claude, Gemini, Grok, 직접 쓰는 서버"))
         }
+        Section(tr("Quick API Key & Provider Manager", "빠른 API 키 및 프로바이더 관리"))
+        Group {
+            NavRow(
+                PuIcons.Lock, tr("Gemini", "Gemini"), null,
+                sub = tr("Encrypted via Android Keystore", "Android Keystore 암호화 저장"),
+                onClick = { onOpenProvider(AuthMode.GEMINI) },
+                first = true,
+            )
+            NavRow(
+                PuIcons.Globe, tr("OpenRouter", "OpenRouter"), "openrouter.ai",
+                sub = tr("Multi-model OpenAI-compatible API", "다양한 모델 · OpenAI 호환 API"),
+                onClick = { onOpenProvider(AuthMode.COMPATIBLE) },
+            )
+            NavRow(
+                PuIcons.Bolt, tr("Groq", "Groq"), "api.groq.com",
+                sub = tr("Ultra-fast inference · OpenAI-compatible", "초고속 추론 · OpenAI 호환 API"),
+                onClick = { onOpenProvider(AuthMode.COMPATIBLE) },
+            )
+            NavRow(
+                PuIcons.Gear, tr("Custom OpenAI-compatible", "사용자 지정 OpenAI 호환 서버"), null,
+                sub = tr("Set custom Base URL, encrypted API key & test connection", "Base URL · 암호화 키 · 연결 테스트"),
+                onClick = { onOpenProvider(AuthMode.COMPATIBLE) },
+            )
+        }
         Note(tr("Change the model of a chat from the model name at the top of the chat.", "채팅 모델은 채팅 위쪽의 모델 이름을 눌러 바꿀 수 있어요."))
 
         if (ModelProviders.supportsWebSearch(account.mode)) {
