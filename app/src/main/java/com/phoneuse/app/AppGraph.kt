@@ -99,12 +99,19 @@ object AppGraph {
         }
         voiceLanguage = settings.voiceLanguage.catch { emit(SettingsStore.DEFAULT_VOICE_LANGUAGE) }
             .stateIn(scope, SharingStarted.Eagerly, null)
+        // Low-RAM multi-device auto-optimization: auto-enable Slow mode on <= 4GB RAM devices.
+        scope.launch {
+            runCatching { LowRamOptimizer.evaluateAndApply(app, settings) }
+        }
         // Execution speed mode (Fast, Medium, Slow for low-end phones): every settle and capture reads it.
         scope.launch {
             settings.controlSpeed.catch { emit(ControlSpeed.NORMAL) }.collect {
                 SettleSpeed.scale = it.waitScale
                 SettleSpeed.reducedMotion = it.reducedMotion
                 SettleSpeed.maxScreenshotSide = it.maxScreenshotSide
+                if (it == ControlSpeed.SLOW) {
+                    com.phoneuse.assist.HeyKairoWakeService.stop(app)
+                }
             }
         }
         // Dynamic AURA accent preset: updates both PhoneUseTheme and overlay glow gradients.

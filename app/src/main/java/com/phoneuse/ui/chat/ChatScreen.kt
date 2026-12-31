@@ -363,6 +363,13 @@ fun ChatScreen(
                     (card?.takeIf { it !is ChatCard.Confirm })?.let { shown = it }
                     shown?.let { ChatCardView(it, onAnswer = { id, text -> vm.answer(id, text) }) }
                 }
+                val artemisReplay by com.phoneuse.agent.ArtemisLoop.lastReplay.collectAsState()
+                artemisReplay?.let { replay ->
+                    ArtemisReplayCard(
+                        replay = replay,
+                        onDismiss = { com.phoneuse.agent.ArtemisLoop.clearReplay() },
+                    )
+                }
                 proactiveAlert?.let { alert ->
                     ProactiveAlertBanner(
                         alert = alert,

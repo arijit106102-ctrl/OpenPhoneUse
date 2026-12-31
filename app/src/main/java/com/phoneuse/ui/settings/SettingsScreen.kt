@@ -168,6 +168,8 @@ fun SettingsScreen(
     onOpenBrowser: () -> Unit = {},
     /** BYOK Image & Video Generation Studio. */
     onOpenStudio: () -> Unit = {},
+    /** In-app Project Builder with Live WebView Preview. */
+    onOpenProjectBuilder: () -> Unit = {},
 ) {
     var page by rememberSaveable { mutableStateOf(SettingsDest.MAIN) }
     val subPage = page != SettingsDest.MAIN
@@ -183,6 +185,7 @@ fun SettingsScreen(
             SettingsDest.SKYDIVE_SHEET -> onOpenSkydive()
             SettingsDest.BROWSER_BOARD -> onOpenBrowser()
             SettingsDest.STUDIO_BOARD -> onOpenStudio()
+            SettingsDest.PROJECT_BUILDER_BOARD -> onOpenProjectBuilder()
             else -> {
                 target = anchor
                 page = dest
@@ -286,6 +289,7 @@ private fun MainPage(
                 NavRow(null, "Skydive", null, sub = tr("Floats over other apps, by voice or typing", "다른 앱 위에 띄워 말이나 글로 쓰기"), onClick = { go(SettingsDest.SKYDIVE_SHEET, null) })
                 NavRow(PuIcons.Globe, tr("AI Browser", "AI 브라우저"), null, sub = tr("In-app WebView with agent DOM tools", "DOM 검사/클릭/입력 도구를 갖춘 앱 내 브라우저"), onClick = { go(SettingsDest.BROWSER_BOARD, null) }, anchor = "tools.browser")
                 NavRow(PuIcons.Spark, tr("Media Studio", "미디어 스튜디오"), tr("BYOK", "BYOK"), sub = tr("Gemini Imagen, OpenRouter, Stability & Video API", "이미지·비디오 생성 및 갤러리 저장"), onClick = { go(SettingsDest.STUDIO_BOARD, null) }, anchor = "tools.studio")
+                NavRow(PuIcons.Cube, tr("Project Builder", "프로젝트 빌더"), tr("WebView", "WebView"), sub = tr("Build and play HTML5 games, websites & mini-apps live", "HTML5 게임·웹·미니앱을 앱 안에서 바로 테스트"), onClick = { go(SettingsDest.PROJECT_BUILDER_BOARD, null) }, anchor = "tools.builder")
             }
 
             Section(tr("Safety and data", "보안과 데이터"))

@@ -5,7 +5,7 @@ import com.phoneuse.i18n.tr
 /** Where a setting lives: one of the settings pages, or a board of its own outside them. */
 enum class SettingsDest(val external: Boolean = false) {
     MAIN, MODELS, PROVIDER, OFFLINE_MODELS, SKILLS_MCP, PERMISSIONS, PRIVACY, EXPORT, PHONE_CONTROL, LOST_PHONE, PERSONAL, NOTIFICATIONS, VOICE, DISPLAY, ADVANCED, ABOUT, LICENSES,
-    MEMORY_BOARD(true), CONNECTORS_BOARD(true), USAGE_BOARD(true), SKYDIVE_SHEET(true), BROWSER_BOARD(true), STUDIO_BOARD(true),
+    MEMORY_BOARD(true), CONNECTORS_BOARD(true), USAGE_BOARD(true), SKYDIVE_SHEET(true), BROWSER_BOARD(true), STUDIO_BOARD(true), PROJECT_BUILDER_BOARD(true),
 }
 
 /** A page's name, as a search result shows where a setting is. */
@@ -32,6 +32,7 @@ fun SettingsDest.title(): String = when (this) {
     SettingsDest.SKYDIVE_SHEET -> "Skydive"
     SettingsDest.BROWSER_BOARD -> tr("AI Browser", "AI 브라우저")
     SettingsDest.STUDIO_BOARD -> tr("Media Studio", "미디어 스튜디오")
+    SettingsDest.PROJECT_BUILDER_BOARD -> tr("Project Builder", "프로젝트 빌더")
 }
 
 /**
@@ -92,6 +93,8 @@ object SettingsIndex {
         SettingEntry("lostphone.enabled", SettingsDest.LOST_PHONE, "Lost-Phone Guard", "분실 방지 보호", listOf("lost", "stolen", "sms", "lock", "alarm", "gps", "device admin", "분실")),
         SettingEntry("tools.browser", SettingsDest.BROWSER_BOARD, "AI Browser", "AI 브라우저", listOf("browser", "webview", "dom", "web", "브라우저")),
         SettingEntry("tools.studio", SettingsDest.STUDIO_BOARD, "Media Studio", "미디어 스튜디오", listOf("image", "video", "imagen", "openrouter", "stability", "byok", "스튜디오")),
+        SettingEntry("tools.builder", SettingsDest.PROJECT_BUILDER_BOARD, "Project Builder", "프로젝트 빌더", listOf("html5", "game", "website", "mini app", "builder", "webview", "빌더")),
+        SettingEntry("voice.heyKairo", SettingsDest.VOICE, "Hey Kairo Voice Wake-Up", "Hey Kairo 음성 호출", listOf("wake", "hey kairo", "assistant", "voice lock", "호출")),
         // Notifications
         SettingEntry("notify.quiet", SettingsDest.NOTIFICATIONS, "Quiet hours", "방해하지 않는 시간", listOf("do not disturb", "방해 금지", "night", "밤")),
         SettingEntry("notify.system", SettingsDest.NOTIFICATIONS, "Notification settings", "알림 설정", listOf("sound", "소리", "vibration", "진동")),

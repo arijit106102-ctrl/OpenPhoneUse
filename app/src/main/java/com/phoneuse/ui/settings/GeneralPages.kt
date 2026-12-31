@@ -207,6 +207,49 @@ internal fun VoicePage(settings: SettingsStore, onBack: () -> Unit, modifier: Mo
         Group {
             NavRow(PuIcons.Mic, tr("Speak by voice", "음성으로 말하기"), label(VOICE_LABELS, voice), onClick = { choice = Choice.VOICE }, first = true, anchor = "voice.language")
             NavRow(PuIcons.Clock, tr("Dictation wait time", "받아쓰기 대기 시간"), label(DICTATION_WAIT_LABELS, dictationWait), onClick = { choice = Choice.DICTATION_WAIT }, anchor = "voice.wait")
+            val heyKairo by settings.heyKairoWakeEnabled.collectAsState(false)
+            val speedNow by settings.controlSpeed.collectAsState(ControlSpeed.NORMAL)
+            val slowMode = speedNow == ControlSpeed.SLOW
+            SwitchRow(
+                PuIcons.Spark,
+                tr("Hey Kairo Voice Wake-Up", "Hey Kairo 음성 호출"),
+                if (slowMode) {
+                    tr("Auto-disabled in Slow (Low-end) mode to save RAM and battery.", "RAM·배터리 절약을 위해 천천히(저사양) 모드에서 자동 해제됩니다.")
+                } else {
+                    tr("Background listener for \"Hey Kairo\". Respects Voice Lock and opens the glowing assistant overlay.", "\"Hey Kairo\"를 감지해 글로우 어시스턴트 오버레이를 엽니다. 보이스 락을 준수합니다.")
+                },
+                checked = heyKairo && !slowMode,
+                enabled = !slowMode,
+                anchor = "voice.heyKairo",
+            ) { v ->
+                scope.launch {
+                    settings.setHeyKairoWakeEnabled(v)
+                    if (v) {
+                        if (!Permissions.status(context, PermissionKey.MICROPHONE).granted) {
+                            Permissions.open(context, PermissionKey.MICROPHONE)
+                        } else {
+                            com.phoneuse.assist.HeyKairoWakeService.start(context)
+                        }
+                    } else {
+                        com.phoneuse.assist.HeyKairoWakeService.stop(context)
+                    }
+                }
+            }
+            NavRow(
+                PuIcons.Phone,
+                tr("Default digital assistant", "기본 디지털 어시스턴트"),
+                if (Permissions.status(context, PermissionKey.ASSISTANT).granted) tr("Selected", "선택됨") else tr("Set default", "기본 설정"),
+                sub = tr("Use KAIRO for the system ASSIST gesture and side button", "시스템 어시스턴트 제스처 및 측면 버튼에 KAIRO 사용"),
+                onClick = { Permissions.open(context, PermissionKey.ASSISTANT) },
+                anchor = "voice.assistant",
+            )
+            NavRow(
+                PuIcons.Mic,
+                tr("Preview glowing overlay", "글로우 오버레이 미리보기"),
+                null,
+                sub = tr("Opens the bottom glowing KAIRO Assistant sheet", "하단 글로우 KAIRO 어시스턴트 시트를 엽니다"),
+                onClick = { com.phoneuse.assist.HeyKairoWakeService.launchGlowOverlay(context) },
+            )
         }
         Section(tr("Assistant voice persona", "어시스턴트 목소리"))
         AnchoredSegment("voice.gender") {

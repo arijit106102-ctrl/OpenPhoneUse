@@ -83,8 +83,14 @@ class AssistVoiceActivity : ComponentActivity() {
                         if (active != id) finish()
                     }
                 }
-                // An outstanding permission or system recognition result is delivered to the recreated launcher.
-                VoiceSheet(voice, autoStart = autoStart, onDismiss = dismiss)
+                val useGlowOverlay = intent.getBooleanExtra(EXTRA_GLOW_OVERLAY, false) ||
+                    intent.action == android.content.Intent.ACTION_ASSIST
+                if (useGlowOverlay && id == null) {
+                    KairoGlowOverlay(voice = voice, onDismiss = dismiss)
+                } else {
+                    // An outstanding permission or system recognition result is delivered to the recreated launcher.
+                    VoiceSheet(voice, autoStart = autoStart, onDismiss = dismiss)
+                }
             }
         }
     }
@@ -150,6 +156,7 @@ class AssistVoiceActivity : ComponentActivity() {
     companion object {
         const val EXTRA_CONVERSATION = "conversation"
         const val EXTRA_BRIDGE_SESSION = "bridge_session"
+        const val EXTRA_GLOW_OVERLAY = "glow_overlay"
         private const val STATE_PARTIAL = "partial"
         private const val STATE_EXTERNAL = "external"
     }

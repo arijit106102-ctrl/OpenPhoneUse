@@ -124,7 +124,7 @@ import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 
-private enum class Screen { CHAT, SETTINGS, USAGE, MEMORY, CONNECTORS, ROUTINES, BROWSER, MEDIA_STUDIO }
+private enum class Screen { CHAT, SETTINGS, USAGE, MEMORY, CONNECTORS, ROUTINES, BROWSER, MEDIA_STUDIO, PROJECT_BUILDER }
 
 class MainActivity : ComponentActivity() {
     /** Bumped on every resume so screens re-read state changed in system settings. */
@@ -492,6 +492,7 @@ private fun AppRoot(
     BackHandler(enabled = screen == Screen.ROUTINES) { screen = Screen.CHAT }
     BackHandler(enabled = screen == Screen.BROWSER) { screen = Screen.SETTINGS }
     BackHandler(enabled = screen == Screen.MEDIA_STUDIO) { screen = Screen.SETTINGS }
+    BackHandler(enabled = screen == Screen.PROJECT_BUILDER) { screen = Screen.SETTINGS }
     val routineList by remember { com.phoneuse.routine.RoutineSystem.get(context).store.routines }.collectAsState()
 
     // Read inside the movable chat pane, which keeps the first lambda it was given.
@@ -637,6 +638,7 @@ private fun AppRoot(
             onSubPage = { settingsSubPage = it },
             onOpenBrowser = { screen = Screen.BROWSER },
             onOpenStudio = { screen = Screen.MEDIA_STUDIO },
+            onOpenProjectBuilder = { screen = Screen.PROJECT_BUILDER },
         )
 
         @Composable
@@ -685,6 +687,12 @@ private fun AppRoot(
                         http = AppGraph.http,
                         onBack = { screen = Screen.SETTINGS },
                         modifier = Modifier.widthIn(max = 640.dp),
+                    )
+                }
+                Screen.PROJECT_BUILDER -> Box(Modifier.fillMaxSize().windowInsetsPadding(topInsets), contentAlignment = Alignment.TopCenter) {
+                    com.phoneuse.ui.builder.ProjectBuilderScreen(
+                        onBack = { screen = Screen.SETTINGS },
+                        modifier = Modifier.fillMaxSize(),
                     )
                 }
                 Screen.SETTINGS -> Box(Modifier.fillMaxSize().windowInsetsPadding(topInsets), contentAlignment = Alignment.TopCenter) {

@@ -42,7 +42,7 @@ object LostPhoneGuard {
     private const val TAG = "LostPhoneGuard"
     private const val ALARM_AUTO_STOP_MS = 60_000L
 
-    private val mainHandler = Handler(Looper.getMainLooper())
+    private val mainHandler by lazy { Handler(Looper.getMainLooper()) }
     @Volatile
     private var activeRingtone: Ringtone? = null
     private var autoStopRunnable: Runnable? = null

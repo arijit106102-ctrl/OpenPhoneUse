@@ -253,6 +253,8 @@ class SettingsStore internal constructor(
     val studioVideoApiKey: Flow<String> = store.data.map { prefs ->
         prefs[secretKey(KEY_STUDIO_VIDEO)]?.let { openSecret(it) } ?: ""
     }
+    val heyKairoWakeEnabled: Flow<Boolean> = store.data.map { it[HEY_KAIRO_WAKE] ?: false }
+    val lowRamAutoAppliedFlow: Flow<Boolean> = store.data.map { it[LOW_RAM_AUTO_APPLIED] ?: false }
     val voiceLanguage: Flow<VoiceLanguage> = store.data.map { prefs -> enumOf(prefs[VOICE_LANG], DEFAULT_VOICE_LANGUAGE) }
     val voiceGender: Flow<VoiceGender> = store.data.map { prefs -> enumOf(prefs[VOICE_GENDER], VoiceGender.FEMALE) }
     val elevenLabsApiKey: Flow<String> = store.data.map { prefs ->
@@ -516,6 +518,16 @@ class SettingsStore internal constructor(
         writeSecret(KEY_STUDIO_VIDEO, v.trim().ifEmpty { null })
     }
 
+    suspend fun setHeyKairoWakeEnabled(v: Boolean) {
+        store.edit { it[HEY_KAIRO_WAKE] = v }
+    }
+
+    suspend fun isLowRamAutoApplied(): Boolean = lowRamAutoAppliedFlow.first()
+
+    suspend fun setLowRamAutoApplied(v: Boolean) {
+        store.edit { it[LOW_RAM_AUTO_APPLIED] = v }
+    }
+
     suspend fun setVoiceLanguage(v: VoiceLanguage) {
         store.edit { it[VOICE_LANG] = v.name }
     }
@@ -665,6 +677,8 @@ class SettingsStore internal constructor(
         const val KEY_STUDIO_OPENROUTER = "studio_openrouter_key"
         const val KEY_STUDIO_STABILITY = "studio_stability_key"
         const val KEY_STUDIO_VIDEO = "studio_video_api_key"
+        private val HEY_KAIRO_WAKE = booleanPreferencesKey("hey_kairo_wake_enabled")
+        private val LOW_RAM_AUTO_APPLIED = booleanPreferencesKey("low_ram_auto_applied")
         private val VOICE_LANG = stringPreferencesKey("voice_language")
         private val VOICE_GENDER = stringPreferencesKey("voice_gender")
         const val KEY_ELEVENLABS = "elevenlabs_api_key"

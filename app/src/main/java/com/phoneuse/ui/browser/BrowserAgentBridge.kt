@@ -68,9 +68,24 @@ object BrowserAgentBridge {
         })();
     """
 
+    fun jsQuote(value: String): String = buildString(value.length + 2) {
+        append('"')
+        for (ch in value) {
+            when (ch) {
+                '\\' -> append("\\\\")
+                '"' -> append("\\\"")
+                '\n' -> append("\\n")
+                '\r' -> append("\\r")
+                '\t' -> append("\\t")
+                else -> append(ch)
+            }
+        }
+        append('"')
+    }
+
     fun buildClickJs(selectorOrIndex: String): String {
         val trimmed = selectorOrIndex.trim()
-        val quoted = JSONObject.quote(trimmed)
+        val quoted = jsQuote(trimmed)
         return """
             (function() {
                 var target = null;
@@ -90,8 +105,8 @@ object BrowserAgentBridge {
     }
 
     fun buildTypeJs(selectorOrIndex: String, text: String): String {
-        val quotedSel = JSONObject.quote(selectorOrIndex.trim())
-        val quotedText = JSONObject.quote(text)
+        val quotedSel = jsQuote(selectorOrIndex.trim())
+        val quotedText = jsQuote(text)
         return """
             (function() {
                 var target = null;
